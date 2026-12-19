@@ -36,6 +36,9 @@ var DEFAULT_CONFIG = {
     // spacing (padding plus inner gap). stagePad must match the driver's
     // STAGE_PAD.
     stageGap: -1,
+    // The strip keeps its order, as in Stage Manager (the window leaving the
+    // stage takes the chosen preview's slot); off, most recently used first.
+    stageKeepOrder: true,
     stagePad: 18,
     // Must match StageCard.qml's angle and distance. A card of width w, turned
     // about its outer edge, reaches w*cos(a) / (1 + w*sin(a)/distance).
@@ -392,7 +395,7 @@ function createEngine(userConfig) {
         });
         var fresh = entries.filter(function (e) { return kept.indexOf(e) < 0; });
         for (var si = 0; si < slots.length && fresh.length; si++) if (slots[si] === null) slots[si] = fresh.shift();
-        var ordered = fresh.concat(slots.filter(function (e) { return !!e; }));
+        var ordered = cfg.stageKeepOrder ? fresh.concat(slots.filter(function (e) { return !!e; })) : entries;
         stripOrders[space] = ordered.map(function (e) { return e.head.wins[e.head.active]; });
         ordered.forEach(function (e) {
             var leaf = e.head, set = e.set;

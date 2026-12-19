@@ -30,6 +30,7 @@
         <entry name="StageWidth" type="Int"><default>220</default><min>80</min><max>600</max></entry>
         <entry name="StageGap" type="Int"><default>-1</default><min>-1</min><max>200</max></entry>
         <entry name="PreviewQuality" type="Int"><default>3</default><min>1</min><max>4</max></entry>
+        <entry name="StageKeepOrder" type="Bool"><default>true</default></entry>
         <entry name="LayoutOsd" type="Bool"><default>true</default></entry>
         <entry name="IconBelow" type="Int"><default>120</default><min>0</min><max>1000</max></entry>
         <entry name="ZoomEscape" type="Bool"><default>false</default></entry>

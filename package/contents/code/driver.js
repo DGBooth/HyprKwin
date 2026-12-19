@@ -759,6 +759,7 @@ function createDriver(env) {
             // for as long as the zoom lasts).
             zoomEscape: bool(rc("ZoomEscape", false), false),
             layoutOsd: bool(rc("LayoutOsd", true), true),
+            stageKeepOrder: bool(rc("StageKeepOrder", true), true),
             // How long that message stays up; not in the settings page.
             osdDuration: Math.max(200, num(rc("OsdDuration", 1200), 1200)),
             slideDivider: bool(rc("SlideDivider", false), false),

@@ -464,6 +464,15 @@ Deno.test("stage layout: the strip keeps its order; a new window's predecessor g
     assertEquals(l.strip, ["a", "c", "b"], "a closed window's preview goes; the rest keep their order");
 });
 
+Deno.test("stage layout: with stageKeepOrder off, the strip is most recently used first", () => {
+    const e = eng({ defaultLayout: "stage", stageWidth: 200, stageKeepOrder: false });
+    ["a", "b", "c", "d"].forEach(function (id) { e.add(id, S); e.focused(id); });
+    let l = e.layout(S, AREA);
+    assertEquals(l.strip, ["c", "b", "a"], "d on the stage");
+    e.focused("a"); l = e.layout(S);
+    assertEquals(l.strip, ["d", "c", "b"], "d, just left, goes to the top and the others move down");
+});
+
 Deno.test("stage sets: windows share the stage and go to the strip together", () => {
     const e = eng({ defaultLayout: "stage", stageWidth: 200 });
     e.add("a", S); e.focused("a");

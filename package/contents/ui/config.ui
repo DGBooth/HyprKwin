@@ -270,15 +270,21 @@
         </widget>
        </item>
        <item row="23" column="1">
+        <widget class="QCheckBox" name="kcfg_StageKeepOrder">
+         <property name="text"><string>The strip keeps its order, as in Stage Manager</string></property>
+         <property name="toolTip"><string>On: the window leaving the stage takes the place of the preview you chose, and nothing else moves; only the window a newly opened one replaces goes to the top. Off: the most recently used window is always at the top.</string></property>
+        </widget>
+       </item>
+       <item row="24" column="1">
         <widget class="QCheckBox" name="kcfg_LayoutOsd">
          <property name="text"><string>Show a message when the layout or split changes</string></property>
          <property name="toolTip"><string>A short on-screen message naming the new layout, or which way a window just split, on the monitor you are using.</string></property>
         </widget>
        </item>
-       <item row="24" column="0">
+       <item row="25" column="0">
         <widget class="QLabel" name="iconBelowLabel"><property name="text"><string>Show tiles smaller than:</string></property></widget>
        </item>
-       <item row="24" column="1">
+       <item row="25" column="1">
         <widget class="QSpinBox" name="kcfg_IconBelow">
          <property name="suffix"><string> px as their app's icon</string></property>
          <property name="specialValueText"><string>never as icons</string></property>
@@ -287,7 +293,7 @@
          <property name="toolTip"><string>A tile too narrow or short to use shows its app's icon instead, until you zoom into it. Clicking the icon zooms in until the window is big enough.</string></property>
         </widget>
        </item>
-       <item row="25" column="1">
+       <item row="26" column="1">
         <widget class="QCheckBox" name="kcfg_ZoomEscape">
          <property name="text"><string>While zoomed in (Meta+Z), Escape zooms back out</string></property>
          <property name="toolTip"><string>Escape is taken from your apps for as long as the zoom lasts, and given back the moment you are zoomed all the way out.</string></property>
