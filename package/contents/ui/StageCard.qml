@@ -24,7 +24,7 @@ Item {
         enabled: card.animateTilt
         NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
     }
-    scale: highlighted ? 1.04 : 1
+    scale: 1
     Behavior on scale { NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic } }
 
     // Turned about its upright axis so it faces the stage, its outer edge
@@ -77,12 +77,24 @@ Item {
             }
         }
 
+        // Muted in the strip, full colour when hovered, as in Stage Manager. Tied
+        // to the tilt, so a card flying onto the stage clears as it lands.
+        Rectangle {
+            anchors.fill: parent
+            color: "black"
+            opacity: card.highlighted ? 0 : 0.22 * card.tilt
+            Behavior on opacity {
+                enabled: card.animateTilt
+                NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+            }
+        }
+
         Rectangle {
             anchors.fill: parent
             radius: 8
             color: "transparent"
-            border.width: card.highlighted ? 2 : 1
-            border.color: card.highlighted ? card.accent : Qt.rgba(1, 1, 1, 0.22 * card.tilt)
+            border.width: 1
+            border.color: Qt.rgba(1, 1, 1, 0.22 * card.tilt)
         }
     }
 

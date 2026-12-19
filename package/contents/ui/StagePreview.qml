@@ -113,7 +113,8 @@ Window {
         onTriggered: win.held = false
     }
 
-    readonly property bool flat: mouse.containsMouse || dragging
+    // Not on hover: hovered previews are only highlighted, as in Stage Manager.
+    readonly property bool flat: dragging
 
     Item {
         id: stack
@@ -146,7 +147,7 @@ Window {
                 vanishY: win.ready && win.preview.horizon !== undefined
                          ? win.preview.horizon - win.preview.y - (member ? member.dy : 0) : NaN
                 tilt: win.flat ? 0 : 1
-                highlighted: index === 0 && mouse.containsMouse
+                highlighted: mouse.containsMouse || win.dragging
                 accent: win.accent
             }
         }
