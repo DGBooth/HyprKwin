@@ -129,6 +129,9 @@ Window {
             width: cw
             height: ch
             tilt: arriving ? 1 - p : p
+            // Not sharpened: the size changes every frame, and the layers, up to
+            // several times the stage's size, would be redrawn each time and stutter.
+            quality: 1
             // The strip's horizon, so a card leaves and lands at its preview's angle.
             vanishY: win.transition && win.transition.horizon !== undefined
                      ? win.transition.horizon - (cy - ch / 2) : NaN

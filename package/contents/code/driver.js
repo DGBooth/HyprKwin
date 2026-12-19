@@ -739,6 +739,7 @@ function createDriver(env) {
             stageSide: num(rc("StageSide", 0), 0) === 1 ? "right" : "left",
             stageWidth: Math.max(80, Math.min(600, num(rc("StageWidth", 220), 220))),
             stageGap: Math.max(-1, Math.min(200, num(rc("StageGap", -1), -1))),
+            previewQuality: Math.max(1, Math.min(4, num(rc("PreviewQuality", 3), 3))),
             masterFactor: Math.max(0.05, Math.min(0.95, num(rc("MasterFactor", "0.55"), 0.55))),
             masterCount: Math.max(1, num(rc("MasterCount", 1), 1)),
             masterOrientation: ORIENTATION_NAMES[num(rc("MasterOrientation", 0), 0)] || "left",
@@ -2260,7 +2261,7 @@ function createDriver(env) {
             // One horizon for the whole strip, its middle, so the previews lean
             // together as in Stage Manager instead of fanning out.
             var horizon = a.y + a.height / 2;
-            items.forEach(function (it) { it.y += top; it.side = cfg.stageSide; it.space = space; it.horizon = horizon; });
+            items.forEach(function (it) { it.y += top; it.side = cfg.stageSide; it.space = space; it.horizon = horizon; it.quality = cfg.previewQuality; });
             items[0].moreAbove = first > 0;
             items[items.length - 1].moreBelow = first + items.length < all.length;
             // Previews step aside for a menu or one of Plasma's popups (the

@@ -37,6 +37,12 @@ Item {
     // Height, in the card's coordinates, its edges recede towards: the strip
     // passes its middle so all cards share one perspective. NaN: own centre.
     property real vanishY: NaN
+    // PreviewQuality. KWin hands the thumbnail over at the window's full size;
+    // shrunk in one step and then turned, it shimmers. Above 1 it is mipmapped
+    // flat to 2 * quality times the card's size, then shrunk to 2x and turned
+    // without mipmaps: chosen for the most foreshortened side, they would blur
+    // the whole card.
+    property int quality: 3
     // The thumbnail and its frame tilt; the app's icon, below, stays upright.
     Item {
         id: face
@@ -70,10 +76,22 @@ Item {
         Item {
             anchors.fill: parent
             clip: true
+            layer.enabled: card.quality > 1
+            layer.smooth: true
+            layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * 2)), Math.max(1, Math.ceil(height * 2)))
 
-            KWin.WindowThumbnail {
+            Item {
                 anchors.fill: parent
-                client: card.window
+                layer.enabled: card.quality > 1
+                layer.mipmap: true
+                layer.smooth: true
+                layer.textureSize: Qt.size(Math.max(1, Math.ceil(width * 2 * card.quality)),
+                                           Math.max(1, Math.ceil(height * 2 * card.quality)))
+
+                KWin.WindowThumbnail {
+                    anchors.fill: parent
+                    client: card.window
+                }
             }
         }
 

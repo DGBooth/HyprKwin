@@ -148,6 +148,7 @@ Window {
                          ? win.preview.horizon - win.preview.y - (member ? member.dy : 0) : NaN
                 tilt: win.flat ? 0 : 1
                 highlighted: mouse.containsMouse || win.dragging
+                quality: win.ready && win.preview.quality ? win.preview.quality : 3
                 accent: win.accent
             }
         }
