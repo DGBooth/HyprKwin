@@ -1652,6 +1652,7 @@ function createDriver(env) {
                     if (!st) return;
                     if (isHeld(held, id)) return;
                     st.fresh = false;
+                    if (held && held.leaving.indexOf(id) >= 0) log("parking leaving window", st.w.caption, "at", Date.now());
                     st.parkedFor = vs.space;
                     var g = L.waiting[id] || stageRect || st.w.frameGeometry;
                     apply(st, { x: park.x, y: park.y, width: g.width, height: g.height }, false);
@@ -1979,8 +1980,14 @@ function createDriver(env) {
     var pendingDrop = null;         // {rects}: a preview just dropped on the stage
     var pendingLeave = null;        // {id, from}: a window just dragged off it
 
+    // Leaving windows are parked only once their cards are on screen: the
+    // overlay takes a frame or two to show, and parking sooner flashes an empty
+    // stage.
+    var LEAVE_DELAY = 60;
     function isHeld(held, id) {
-        return !!held && (held.incoming.indexOf(id) >= 0 || held.outgoing.indexOf(id) >= 0);
+        if (!held) return false;
+        if (held.incoming.indexOf(id) >= 0 || held.outgoing.indexOf(id) >= 0) return true;
+        return held.leaving.indexOf(id) >= 0 && (!held.played || Date.now() < held.leaveAt);
     }
 
     function stageSwitch(space, stageIds) {
@@ -1999,14 +2006,11 @@ function createDriver(env) {
         if (!before || !env.ui.playStageTransition) return;
         var incoming = stageIds.filter(function (id) { return before.ids.indexOf(id) < 0; });
         var outgoing = before.ids.filter(function (id) { return stageIds.indexOf(id) < 0; });
-        var leaving = [];
-        if (!incoming.length) {
-            // Only leaving (dragged to the strip, say): with nothing coming
-            // to cover them, they go at once and only their cards fly.
-            if (!outgoing.length) return;
-            leaving = outgoing;
-            outgoing = [];
-        }
+        // Leaving windows do not wait for the arriving card to land, or they would
+        // sit at full size behind their own shrinking card.
+        if (!incoming.length && !outgoing.length) return;
+        var leaving = outgoing;
+        outgoing = [];
         var left = pendingLeave;
         pendingLeave = null;
         var from = {};
@@ -2065,6 +2069,15 @@ function createDriver(env) {
                 continue;
             }
             held.played = true;
+            held.leaveAt = env.after ? Infinity : Date.now() + LEAVE_DELAY;
+            log("stage transition played", space, "leaving:", held.leaving.length, "at", Date.now());
+            // The timer can fire a little early, so it releases the leaving
+            // windows itself rather than leave it to a clock comparison.
+            if (held.leaving.length && env.after) env.after(LEAVE_DELAY, function () {
+                if (stageHeld[space] === held) held.leaveAt = 0;
+                log("stage leave timer fired at", Date.now(), "held:", !!stageHeld[space]);
+                relayout();
+            });
             var box = copyRect(cur.strip);
             cards.forEach(function (c) { box = unite(unite(box, c.from), c.to); });
             env.ui.playStageTransition({
