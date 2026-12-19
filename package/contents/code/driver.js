@@ -1212,6 +1212,14 @@ function createDriver(env) {
             schedule();
             return;
         }
+        // A window parked past the last monitor counts as on the nearest one. That
+        // is no move: taken as one, it would join that monitor's workspace and take
+        // its stage.
+        if (st.parkedFor && st.parkedFor === engine.spaceOf(st.id)) {
+            log("parked, ignoring output change", w.caption, w.output ? w.output.name : "-");
+            st.output = w.output ? w.output.name : null;
+            return;
+        }
         // A window dragged (or sent) to another monitor joins that monitor's
         // workspace — but one whose monitor was unplugged keeps its own, so
         // plugging the monitor back in puts everything where it was.
@@ -1356,6 +1364,21 @@ function createDriver(env) {
             if (strip && strip.stageIds.length > 1 && strip.stageIds.indexOf(st.id) >= 0 && contains(strip.area, pos)) {
                 sendToStrip(st, strip);
                 st.placed = null;
+                return;
+            }
+            // On a stage layout the window takes the stage and the one there goes to
+            // the strip, rather than the tiling drop's swap, which crossed monitors.
+            var dropScreen = ws.screenAt(pos) || w.output;
+            var dropSpace = dropScreen ? spaceFor(desktopFor(dropScreen), dropScreen) : null;
+            if (dropSpace && engine.layoutOf(dropSpace) === "stage") {
+                log("drop onto stage", w.caption, "->", dropSpace);
+                if (dropSpace !== engine.spaceOf(st.id)) {
+                    engine.moveToSpace(st.id, dropSpace, { cursor: pos });
+                    syncDesktop(st);
+                }
+                engine.focused(st.id);
+                st.placed = null;
+                relayout();
                 return;
             }
             var target = tiledWindowAt(pos, st.id);
@@ -1579,6 +1602,7 @@ function createDriver(env) {
                     apply(st, { x: fp.x, y: fp.y, width: fr.width, height: fr.height }, false);
                 }
                 st.fresh = false;
+                st.parkedFor = null;
                 apply(st, L.windows[id], vs.visible && kwinVisible(st.w));
             }
             // The windows coming onto the stage wait out of sight until their
@@ -1589,6 +1613,7 @@ function createDriver(env) {
                     var hst = tracked[hid];
                     if (!hst) return;
                     var hp = parkingSpot(), hg = hst.w.frameGeometry;
+                    hst.parkedFor = vs.space;
                     if (hg.x < hp.x) apply(hst, { x: hp.x, y: hp.y, width: hg.width, height: hg.height }, false);
                 });
             }
@@ -1608,6 +1633,7 @@ function createDriver(env) {
                     if (!st) return;
                     if (isHeld(held, id)) return;
                     st.fresh = false;
+                    st.parkedFor = vs.space;
                     var g = L.waiting[id] || stageRect || st.w.frameGeometry;
                     apply(st, { x: park.x, y: park.y, width: g.width, height: g.height }, false);
                 });
