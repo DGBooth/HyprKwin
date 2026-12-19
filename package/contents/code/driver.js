@@ -1152,7 +1152,7 @@ function createDriver(env) {
         if (w.demandsAttentionChanged) listen(w.demandsAttentionChanged, function () { onDemandsAttention(st); }, st);
         listen(w.activitiesChanged, schedule, st);
         listen(w.fullScreenChanged, function () { st.placed = null; applyOpacity(st); schedule(); }, st);
-        listen(w.maximizedChanged, function () { st.placed = null; schedule(); }, st);
+        listen(w.maximizedChanged, function () { log("maximizedChanged", w.caption, w.maximizeMode, JSON.stringify(w.frameGeometry), w.output ? w.output.name : "-", "move:" + w.move, "space:" + engine.spaceOf(st.id)); st.placed = null; schedule(); }, st);
         // Plasma's quick tiling / tile editor would fight our layout: take
         // tiled windows back from KWin's tiles and re-apply our geometry.
         if (w.tileChanged) listen(w.tileChanged, function () { onKWinTile(st); }, st);
@@ -1437,8 +1437,23 @@ function createDriver(env) {
         return { x: right + 200, y: top };
     }
 
+    function fillsWorkArea(w) {
+        if (!w.output) return false;
+        var a = workArea(w.output, desktopFor(w.output)), g = w.frameGeometry;
+        return !!a && g.width >= a.width - 2 && g.height >= a.height - 2;
+    }
+
     function apply(st, r, shown) {
         var w = st.w;
+        // A tiled window can end up flagged maximized (an app restoring its state,
+        // or one maximized while parked for the stage): it is then drawn with
+        // square corners and no longer placed. A real maximize fills the work area.
+        if (isMaximized(w) && !w.fullScreen && isTiled(st) && !fillsWorkArea(w)) {
+            log("stale maximize, unflagging", w.caption, JSON.stringify(w.frameGeometry), w.output ? w.output.name : "-", JSON.stringify(w.output ? workArea(w.output, desktopFor(w.output)) : null));
+            w.setMaximize(false, false);
+            st.placed = null;
+            return;
+        }
         if (w.fullScreen || isMaximized(w) || w.move || w.resize) return;
         // Clients on hidden desktops don't commit resizes, so send the
         // geometry again once their space is shown.
