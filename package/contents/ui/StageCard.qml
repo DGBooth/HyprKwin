@@ -34,6 +34,9 @@ Item {
     // Mirrored by the engine's stageTilt and stageDistance: keep in sync.
     readonly property real angle: tilt * (onLeft ? 30 : -30)
     readonly property real distance: 420
+    // Height, in the card's coordinates, its edges recede towards: the strip
+    // passes its middle so all cards share one perspective. NaN: own centre.
+    property real vanishY: NaN
     // The thumbnail and its frame tilt; the app's icon, below, stays upright.
     Item {
         id: face
@@ -43,7 +46,8 @@ Item {
             matrix: {
                 const a = card.angle * Math.PI / 180;
                 const c = Math.cos(a), k = Math.sin(a) / card.distance;
-                const ox = card.onLeft ? 0 : card.width, oy = card.height / 2;
+                const ox = card.onLeft ? 0 : card.width;
+                const oy = isNaN(card.vanishY) ? card.height / 2 : card.vanishY;
                 // Translate the outer edge to the origin, rotate and project,
                 // and translate back.
                 return Qt.matrix4x4(c + ox * k, 0, 0, -c * ox + ox * (1 - k * ox),

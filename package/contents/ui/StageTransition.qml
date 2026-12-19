@@ -129,6 +129,9 @@ Window {
             width: cw
             height: ch
             tilt: arriving ? 1 - p : p
+            // The strip's horizon, so a card leaves and lands at its preview's angle.
+            vanishY: win.transition && win.transition.horizon !== undefined
+                     ? win.transition.horizon - (cy - ch / 2) : NaN
             window: modelData.window
             icon: modelData.icon
             onLeft: win.onLeft

@@ -2080,8 +2080,11 @@ function createDriver(env) {
             });
             var box = copyRect(cur.strip);
             cards.forEach(function (c) { box = unite(unite(box, c.from), c.to); });
+            // The strip's horizon, so the cards turn as its previews do.
+            var horizon = cur.strip.items.length ? cur.strip.items[0].horizon : undefined;
             env.ui.playStageTransition({
                 id: space, side: cfg.stageSide, x: box.x, y: box.y, width: box.width, height: box.height,
+                horizon: horizon,
                 cards: cards, landing: landingIds,
             });
         }
@@ -2244,7 +2247,10 @@ function createDriver(env) {
             }
             if (!items.length) continue;
             var top = first > 0 || items.length < all.length ? a.y + STAGE_PAD : a.y + Math.round((a.height - used) / 2);
-            items.forEach(function (it) { it.y += top; it.side = cfg.stageSide; it.space = space; });
+            // One horizon for the whole strip, its middle, so the previews lean
+            // together as in Stage Manager instead of fanning out.
+            var horizon = a.y + a.height / 2;
+            items.forEach(function (it) { it.y += top; it.side = cfg.stageSide; it.space = space; it.horizon = horizon; });
             items[0].moreAbove = first > 0;
             items[items.length - 1].moreBelow = first + items.length < all.length;
             // Previews step aside for a menu or one of Plasma's popups (the
