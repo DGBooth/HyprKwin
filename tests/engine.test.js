@@ -418,7 +418,7 @@ Deno.test("stage layout: the focused window beside a strip of the others, most r
     e.focused("a");                             // a preview clicked
     l = e.layout(S);
     assert(l.windows.a && !l.windows.c, "a takes the stage");
-    assertEquals(l.strip, ["c", "b"], "and c goes to the top of the strip");
+    assertEquals(l.strip, ["b", "c"], "and c takes a's place in the strip; b stays where it was");
     assertEquals(e.moveDivider("a", 100, 0), false, "nothing to resize");
     assertEquals(e.cycleWindow("a", 1), "b", "cycling moves through them in layout order");
 });
@@ -448,6 +448,22 @@ Deno.test("stage layout: stageGap sets the space between the previews and the st
                  { x: 215, y: 10, width: 775, height: 880 });
 });
 
+Deno.test("stage layout: the strip keeps its order; a new window's predecessor goes to the top", () => {
+    const e = eng({ defaultLayout: "stage", stageWidth: 200 });
+    ["a", "b", "c", "d"].forEach(function (id) { e.add(id, S); e.focused(id); });
+    let l = e.layout(S, AREA);
+    assertEquals(l.strip, ["c", "b", "a"], "d on the stage");
+    e.focused("b"); l = e.layout(S);
+    assertEquals(l.strip, ["c", "d", "a"], "d takes b's slot");
+    e.focused("a"); l = e.layout(S);
+    assertEquals(l.strip, ["c", "d", "b"], "b takes a's slot");
+    e.add("x", S); e.focused("x"); l = e.layout(S);
+    assertEquals(l.stage, ["x"], "a new window takes the stage");
+    assertEquals(l.strip, ["a", "c", "d", "b"], "and the one it replaced goes to the top");
+    e.remove("d"); l = e.layout(S);
+    assertEquals(l.strip, ["a", "c", "b"], "a closed window's preview goes; the rest keep their order");
+});
+
 Deno.test("stage sets: windows share the stage and go to the strip together", () => {
     const e = eng({ defaultLayout: "stage", stageWidth: 200 });
     e.add("a", S); e.focused("a");
@@ -464,8 +480,8 @@ Deno.test("stage sets: windows share the stage and go to the strip together", ()
     e.focused("a");                               // a preview clicked
     l = e.layout(S);
     assertEquals(l.stage, ["a"]);
-    assertEquals(l.stripSets, [["d", "c"], ["b"]], "the set waits as one preview, d first");
-    assertEquals(l.strip, ["d", "b"]);
+    assertEquals(l.stripSets, [["b"], ["d", "c"]], "the set waits as one preview, d first, in a's place");
+    assertEquals(l.strip, ["b", "d"]);
     assertEquals(l.offscreen.sort(), ["b", "c", "d"]);
     assertEquals([l.waiting.d, l.waiting.c, l.waiting.b],
                  [{ x: 200, y: 0, width: 860, height: 1080 }, { x: 1060, y: 0, width: 860, height: 1080 },

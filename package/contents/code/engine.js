@@ -155,6 +155,7 @@ function createEngine(userConfig) {
     var masterOpts = {}; // space -> {factor, count, orientation}
     var zooms = {};      // space -> the node zoomed into (dwindle only)
     var stageSets = {};  // space -> [[window id, ...]]: windows sharing the stage
+    var stripOrders = {};  // space -> [window id, ...]: the strip's previews, top first, as last laid out
     var isVisible = function () { return true; };
     var nextNodeId = 1;
     var api = null;      // the engine's interface, filled in below (declared
@@ -364,17 +365,42 @@ function createEngine(userConfig) {
         all.forEach(function (leaf) {
             if (order.indexOf(leaf) < 0) order.push(leaf);
         });
-        var placed = stage.slice();
+        var placed = stage.slice(), entries = [];
         order.forEach(function (leaf) {
             if (placed.indexOf(leaf) >= 0) return;
             // Most recently used first, then the others in the set's order.
             var set = [leaf].concat(stageSetOf(space, leaf, all).filter(function (l) { return l !== leaf; }));
+            set.forEach(function (l) { placed.push(l); });
+            entries.push({ head: leaf, set: set });
+        });
+        // A chosen preview's slot goes to the window(s) leaving the stage; windows
+        // new to the strip go to the top, most recent first.
+        var entryOf = function (id) {
+            var l = leafOf[id];
+            if (!l) return null;
+            for (var i = 0; i < entries.length; i++) if (entries[i].set.indexOf(l) >= 0) return entries[i];
+            return null;
+        };
+        var slots = [], kept = [];
+        (stripOrders[space] || []).forEach(function (id) {
+            var e = entryOf(id);
+            if (e) {
+                if (kept.indexOf(e) < 0) { slots.push(e); kept.push(e); }
+            } else if (leafOf[id] && spaceOf[id] === space && stage.indexOf(leafOf[id]) >= 0) {
+                slots.push(null);                   // gone to the stage: its slot waits
+            }
+        });
+        var fresh = entries.filter(function (e) { return kept.indexOf(e) < 0; });
+        for (var si = 0; si < slots.length && fresh.length; si++) if (slots[si] === null) slots[si] = fresh.shift();
+        var ordered = fresh.concat(slots.filter(function (e) { return !!e; }));
+        stripOrders[space] = ordered.map(function (e) { return e.head.wins[e.head.active]; });
+        ordered.forEach(function (e) {
+            var leaf = e.head, set = e.set;
             // Each waits at the size it will have on the stage, so its preview
             // has that shape and coming back resizes nothing. Its set's order
             // on the stage, not the strip's.
             tileStage(stageSetOf(space, leaf, all), stageArea);
             set.forEach(function (l) {
-                placed.push(l);
                 l.waitRect = l.rect;
                 l.rect = null;
                 l.wins.forEach(function (id) { offscreen.push(id); });
