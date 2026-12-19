@@ -30,6 +30,13 @@ Window {
     signal scrolled(string id, real delta)
 
     readonly property int margin: 14
+    // A tilted card's far edge leans past its box by its distance from the
+    // horizon times 1 - 1/(1 + k*width), k = sin 30 deg / 420 as in StageCard;
+    // the window grows by that so it is not cut off.
+    readonly property real spillScale: ready ? 1 - 1 / (1 + Math.sin(Math.PI / 6) / 420 * preview.width) : 0
+    readonly property real horizonY: ready && preview.horizon !== undefined ? preview.horizon - preview.y : NaN
+    readonly property int spillTop: isNaN(horizonY) ? 0 : Math.ceil(Math.max(0, -horizonY) * spillScale) + 1
+    readonly property int spillBottom: isNaN(horizonY) ? 0 : Math.ceil(Math.max(0, horizonY - preview.height) * spillScale) + 1
 
     // The cards are only made again when the windows in the preview change;
     // a new place updates the ones there, so the live thumbnails never flicker.
@@ -61,7 +68,7 @@ Window {
     readonly property bool onLeft: !preview || preview.side !== "right"
 
     x: ready ? preview.x - margin + dragX : 0
-    y: ready ? preview.y - margin + dragY : 0
+    y: ready ? preview.y - margin - spillTop + dragY : 0
     // Moving along the strip (another window joining it at the top), or back
     // to its place after a drag that went nowhere, it glides there at
     // Plasma's animation speed; its first place it simply takes, and a drag
@@ -76,7 +83,7 @@ Window {
         NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
     }
     width: ready ? preview.width + 2 * margin : 1
-    height: ready ? preview.height + 2 * margin : 1
+    height: ready ? preview.height + 2 * margin + spillTop + spillBottom : 1
 
     // Same interface as the other overlays.
     function hideAll() {
@@ -106,12 +113,13 @@ Window {
         onTriggered: win.held = false
     }
 
-    readonly property bool flat: mouse.containsMouse || dragging
+    // Not on hover: hovered previews are only highlighted, as in Stage Manager.
+    readonly property bool flat: dragging
 
     Item {
         id: stack
         x: win.margin
-        y: win.margin
+        y: win.margin + win.spillTop
         width: win.ready ? win.preview.width : 1
         height: win.ready ? win.preview.height : 1
         visible: !win.held
@@ -135,8 +143,12 @@ Window {
                 icon: member ? member.icon : ""
                 showIcon: win.memberIds.length === 1
                 onLeft: win.onLeft
+                // The card's top is preview.y + member.dy on screen.
+                vanishY: win.ready && win.preview.horizon !== undefined
+                         ? win.preview.horizon - win.preview.y - (member ? member.dy : 0) : NaN
                 tilt: win.flat ? 0 : 1
-                highlighted: index === 0 && mouse.containsMouse
+                highlighted: mouse.containsMouse || win.dragging
+                quality: win.ready && win.preview.quality ? win.preview.quality : 3
                 accent: win.accent
             }
         }

@@ -32,6 +32,18 @@ var DEFAULT_CONFIG = {
     // window previews sits on, and how wide it is.
     stageSide: "left",
     stageWidth: 220,
+    // Space between the previews' edge and the stage window; -1 keeps the old
+    // spacing (padding plus inner gap). stagePad must match the driver's
+    // STAGE_PAD.
+    stageGap: -1,
+    // The strip keeps its order, as in Stage Manager (the window leaving the
+    // stage takes the chosen preview's slot); off, most recently used first.
+    stageKeepOrder: true,
+    stagePad: 18,
+    // Must match StageCard.qml's angle and distance. A card of width w, turned
+    // about its outer edge, reaches w*cos(a) / (1 + w*sin(a)/distance).
+    stageTilt: 30,
+    stageDistance: 420,
 };
 
 var LAYOUTS = ["dwindle", "master", "monocle", "scrolling", "stage"];
@@ -146,6 +158,7 @@ function createEngine(userConfig) {
     var masterOpts = {}; // space -> {factor, count, orientation}
     var zooms = {};      // space -> the node zoomed into (dwindle only)
     var stageSets = {};  // space -> [[window id, ...]]: windows sharing the stage
+    var stripOrders = {};  // space -> [window id, ...]: the strip's previews, top first, as last laid out
     var isVisible = function () { return true; };
     var nextNodeId = 1;
     var api = null;      // the engine's interface, filled in below (declared
@@ -334,7 +347,17 @@ function createEngine(userConfig) {
         }
         var w = Math.max(60, Math.min(cfg.stageWidth, inner.width / 2));
         var left = cfg.stageSide !== "right";
-        var stageArea = rect(left ? inner.x + w : inner.x, inner.y, inner.width - w, inner.height);
+        // layout() later insets the stage by the inner gap, and the previews sit
+        // stagePad inside the strip: shift so the visible gap is stageGap.
+        var shift = 0;
+        if (cfg.stageGap >= 0) {
+            // From the tilted previews' far edge, not their flat width.
+            var cardW = Math.max(1, w - 2 * cfg.stagePad), a = cfg.stageTilt * Math.PI / 180;
+            var reach = cardW * Math.cos(a) / (1 + cardW * Math.sin(a) / cfg.stageDistance);
+            shift = cfg.stageGap - cfg.stagePad - gapsFor(space).inner - (cardW - reach);
+            shift = Math.max(-w + 1, Math.min(shift, inner.width - w - 100));
+        }
+        var stageArea = rect(left ? inner.x + w + shift : inner.x, inner.y, inner.width - w - shift, inner.height);
         tileStage(stage, stageArea);
         out.stripArea = rect(left ? inner.x : inner.x + inner.width - w, inner.y, w, inner.height);
         var order = [];
@@ -345,17 +368,42 @@ function createEngine(userConfig) {
         all.forEach(function (leaf) {
             if (order.indexOf(leaf) < 0) order.push(leaf);
         });
-        var placed = stage.slice();
+        var placed = stage.slice(), entries = [];
         order.forEach(function (leaf) {
             if (placed.indexOf(leaf) >= 0) return;
             // Most recently used first, then the others in the set's order.
             var set = [leaf].concat(stageSetOf(space, leaf, all).filter(function (l) { return l !== leaf; }));
+            set.forEach(function (l) { placed.push(l); });
+            entries.push({ head: leaf, set: set });
+        });
+        // A chosen preview's slot goes to the window(s) leaving the stage; windows
+        // new to the strip go to the top, most recent first.
+        var entryOf = function (id) {
+            var l = leafOf[id];
+            if (!l) return null;
+            for (var i = 0; i < entries.length; i++) if (entries[i].set.indexOf(l) >= 0) return entries[i];
+            return null;
+        };
+        var slots = [], kept = [];
+        (stripOrders[space] || []).forEach(function (id) {
+            var e = entryOf(id);
+            if (e) {
+                if (kept.indexOf(e) < 0) { slots.push(e); kept.push(e); }
+            } else if (leafOf[id] && spaceOf[id] === space && stage.indexOf(leafOf[id]) >= 0) {
+                slots.push(null);                   // gone to the stage: its slot waits
+            }
+        });
+        var fresh = entries.filter(function (e) { return kept.indexOf(e) < 0; });
+        for (var si = 0; si < slots.length && fresh.length; si++) if (slots[si] === null) slots[si] = fresh.shift();
+        var ordered = cfg.stageKeepOrder ? fresh.concat(slots.filter(function (e) { return !!e; })) : entries;
+        stripOrders[space] = ordered.map(function (e) { return e.head.wins[e.head.active]; });
+        ordered.forEach(function (e) {
+            var leaf = e.head, set = e.set;
             // Each waits at the size it will have on the stage, so its preview
             // has that shape and coming back resizes nothing. Its set's order
             // on the stage, not the strip's.
             tileStage(stageSetOf(space, leaf, all), stageArea);
             set.forEach(function (l) {
-                placed.push(l);
                 l.waitRect = l.rect;
                 l.rect = null;
                 l.wins.forEach(function (id) { offscreen.push(id); });
