@@ -841,6 +841,17 @@ function createDriver(env) {
         return true;
     }
 
+    // Tiles a window that should be tiled but is not, and that the user did not
+    // float: it opened before KWin gave it a monitor or desktop. Returns whether
+    // it did.
+    function retileStray(st, why) {
+        if (!st || isTiled(st) || st.floating || st.pinned || st.special) return false;
+        var w = st.w;
+        if (w.minimized || w.fullScreen || !shouldTile(st) || !spaceOfWindow(st)) return false;
+        log("re-tiling stray window", w.caption, "(" + why + ")");
+        return tile(st);
+    }
+
     function spaceOfWindow(st) {
         if (st.special) return specialSpace(st.special);
         var w = st.w;
@@ -883,7 +894,12 @@ function createDriver(env) {
 
     function tile(st, opts) {
         var space = spaceOfWindow(st);
-        if (!space) return false;
+        if (!space) {
+            var w0 = st.w;
+            log("cannot tile yet, no workspace for", w0.caption, "output:", w0.output ? w0.output.name : "-",
+                "desktops:", w0.desktops ? w0.desktops.length : "-", "onAll:", w0.onAllDesktops);
+            return false;
+        }
         var w = st.w;
         opts = opts || {};
         if (!opts.cursor) opts.cursor = ws.cursorPos;
@@ -897,6 +913,7 @@ function createDriver(env) {
 
     function untile(st) {
         if (!isTiled(st)) return;
+        log("untile", st.w.caption);
         engine.detach(st.id);
         setTiledDecoration(st, false);
         st.placed = null;
@@ -1077,6 +1094,7 @@ function createDriver(env) {
         var id = idOf(w);
         var st = tracked[id];
         if (!st) return;
+        log("untrack (window gone)", w.caption);
         if (drag && drag.st === st) drag = null;
         var heir = wasFocused(id) ? successor(st) : null;
         engine.remove(id);
@@ -1229,7 +1247,7 @@ function createDriver(env) {
             if (here) st.desktop = here.id;
         }
         st.output = w.output ? w.output.name : null;
-        if (!isTiled(st)) { schedule(); return; }
+        if (!isTiled(st)) { retileStray(st, "got a monitor"); schedule(); return; }
         // Our own placement landing on another output is already reflected in
         // the engine; only react to moves made by someone else. (A window
         // kept on all desktops while it travelled can now settle on its own.)
@@ -3655,6 +3673,7 @@ function createDriver(env) {
             // only followed the pointer there.
             if (keysOpen && w && !isOverlay(w) && !focusFollowsPointer()) closeKeys(false);
             var st = stOf(w);
+            if (st && !drag && retileStray(st, "focused")) schedule();
             if (st) {
                 if (st.id !== lastActiveId) {
                     prevActiveId = lastActiveId;
