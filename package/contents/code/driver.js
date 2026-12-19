@@ -830,9 +830,19 @@ function createDriver(env) {
         return mn && mx && mn.width > 0 && mn.height > 0 && mn.width === mx.width && mn.height === mx.height;
     }
 
+    // wl-clipboard opens a short-lived window to reach the clipboard, on every
+    // selection when a clipboard syncer (VirtualBox's shared clipboard) runs
+    // it. Tiled, each one took the stage.
+    var HELPER_CLASSES = ["wl-clipboard", "wl-copy", "wl-paste"];
+    function isHelperWindow(w) {
+        return HELPER_CLASSES.indexOf(String(w.resourceClass || "").toLowerCase()) >= 0 ||
+               HELPER_CLASSES.indexOf(String(w.caption || "")) >= 0;
+    }
+
     function shouldTile(st) {
         var w = st.w;
         if (st.floating || st.pinned) return false;
+        if (isHelperWindow(w)) return false;
         if (!w.resizeable || !w.moveable || fixedSize(w)) return false;
         if (st.ruleTile) return true;
         // Apps mark these in different ways: a Qt "dialog" often arrives as a
