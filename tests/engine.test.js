@@ -423,6 +423,31 @@ Deno.test("stage layout: the focused window beside a strip of the others, most r
     assertEquals(e.cycleWindow("a", 1), "b", "cycling moves through them in layout order");
 });
 
+Deno.test("stage layout: stageGap sets the space between the previews and the stage", () => {
+    // Previews sit stagePad (18) inside the strip, 164 wide, and turned 30
+    // degrees about their outer edge they reach 164 cos 30 / (1 + 164 sin 30
+    // / 420) = 119 of that: on the left they end at 10 + 18 + 119 = 147, and
+    // the stage window starts stageGap after that.
+    const e = eng({ defaultLayout: "stage", gapsOut: { left: 10, top: 10, right: 10, bottom: 10 }, gapsIn: 5,
+                    stageWidth: 200, stageGap: 8 });
+    three(e);
+    let l = e.layout(S, { x: 0, y: 0, width: 1000, height: 900 });
+    assertEquals(l.windows.c, { x: 155, y: 10, width: 835, height: 880 }, "8 px from the previews' edge");
+    assertEquals(l.stripArea, { x: 10, y: 10, width: 200, height: 880 }, "the strip itself does not move");
+    // On the right the strip is 790..990 and its turned previews start at 853.
+    const r = eng({ defaultLayout: "stage", gapsOut: { left: 10, top: 10, right: 10, bottom: 10 }, gapsIn: 5,
+                    stageWidth: 200, stageGap: 8, stageSide: "right" });
+    three(r);
+    l = r.layout(S, { x: 0, y: 0, width: 1000, height: 900 });
+    assertEquals(l.windows.c, { x: 10, y: 10, width: 835, height: 880 }, "ends 8 px before the previews");
+    // -1 (the default) keeps the old spacing: padding plus the inner gap.
+    const d = eng({ defaultLayout: "stage", gapsOut: { left: 10, top: 10, right: 10, bottom: 10 }, gapsIn: 5,
+                    stageWidth: 200, stageGap: -1 });
+    three(d);
+    assertEquals(d.layout(S, { x: 0, y: 0, width: 1000, height: 900 }).windows.c,
+                 { x: 215, y: 10, width: 775, height: 880 });
+});
+
 Deno.test("stage sets: windows share the stage and go to the strip together", () => {
     const e = eng({ defaultLayout: "stage", stageWidth: 200 });
     e.add("a", S); e.focused("a");

@@ -31,6 +31,7 @@ Item {
     // nearest. Built as a matrix (a rotation seen in perspective from
     // `distance` away, depth flattened as Qt's own does), as Rotation's own
     // perspective needs a newer Qt than Plasma 6.6 has.
+    // Mirrored by the engine's stageTilt and stageDistance: keep in sync.
     readonly property real angle: tilt * (onLeft ? 30 : -30)
     readonly property real distance: 420
     // The thumbnail and its frame tilt; the app's icon, below, stays upright.

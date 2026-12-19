@@ -738,6 +738,7 @@ function createDriver(env) {
             columnWidth: Math.max(0.1, Math.min(1, num(rc("ColumnWidth", "0.5"), 0.5))),
             stageSide: num(rc("StageSide", 0), 0) === 1 ? "right" : "left",
             stageWidth: Math.max(80, Math.min(600, num(rc("StageWidth", 220), 220))),
+            stageGap: Math.max(-1, Math.min(200, num(rc("StageGap", -1), -1))),
             masterFactor: Math.max(0.05, Math.min(0.95, num(rc("MasterFactor", "0.55"), 0.55))),
             masterCount: Math.max(1, num(rc("MasterCount", 1), 1)),
             masterOrientation: ORIENTATION_NAMES[num(rc("MasterOrientation", 0), 0)] || "left",

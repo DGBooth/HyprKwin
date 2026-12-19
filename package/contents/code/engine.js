@@ -32,6 +32,15 @@ var DEFAULT_CONFIG = {
     // window previews sits on, and how wide it is.
     stageSide: "left",
     stageWidth: 220,
+    // Space between the previews' edge and the stage window; -1 keeps the old
+    // spacing (padding plus inner gap). stagePad must match the driver's
+    // STAGE_PAD.
+    stageGap: -1,
+    stagePad: 18,
+    // Must match StageCard.qml's angle and distance. A card of width w, turned
+    // about its outer edge, reaches w*cos(a) / (1 + w*sin(a)/distance).
+    stageTilt: 30,
+    stageDistance: 420,
 };
 
 var LAYOUTS = ["dwindle", "master", "monocle", "scrolling", "stage"];
@@ -334,7 +343,17 @@ function createEngine(userConfig) {
         }
         var w = Math.max(60, Math.min(cfg.stageWidth, inner.width / 2));
         var left = cfg.stageSide !== "right";
-        var stageArea = rect(left ? inner.x + w : inner.x, inner.y, inner.width - w, inner.height);
+        // layout() later insets the stage by the inner gap, and the previews sit
+        // stagePad inside the strip: shift so the visible gap is stageGap.
+        var shift = 0;
+        if (cfg.stageGap >= 0) {
+            // From the tilted previews' far edge, not their flat width.
+            var cardW = Math.max(1, w - 2 * cfg.stagePad), a = cfg.stageTilt * Math.PI / 180;
+            var reach = cardW * Math.cos(a) / (1 + cardW * Math.sin(a) / cfg.stageDistance);
+            shift = cfg.stageGap - cfg.stagePad - gapsFor(space).inner - (cardW - reach);
+            shift = Math.max(-w + 1, Math.min(shift, inner.width - w - 100));
+        }
+        var stageArea = rect(left ? inner.x + w + shift : inner.x, inner.y, inner.width - w - shift, inner.height);
         tileStage(stage, stageArea);
         out.stripArea = rect(left ? inner.x : inner.x + inner.width - w, inner.y, w, inner.height);
         var order = [];
