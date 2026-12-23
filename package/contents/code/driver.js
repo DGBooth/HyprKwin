@@ -801,12 +801,27 @@ function createDriver(env) {
         if (!w || w.deleted || !w.managed) return false;
         if (w.specialWindow || w.popupWindow || w.desktopWindow || w.dock) return false;
         if (w.inputMethod || w.lockScreen || w.outline) return false;
+        // The login splash covers the screen for a few seconds: tiling it
+        // squeezes it into a tile and makes the session wait on it.
+        if (isSplash(w)) return false;
         // KWin-internal windows (including our own overlays) have no owner.
         if (w.pid <= 0 && !w.resourceClass) return false;
         return !!(w.normalWindow || w.dialog || w.utility);
     }
 
     var OVERLAY_TITLE = "HyprKwin overlay";
+
+    // Plasma's login splash (ksplashqml). Matched by window class, since it
+    // may not carry the splash window type and belongs to no desktop or
+    // activity of its own.
+    function isLoginSplash(w) {
+        return !!w && String(w.resourceClass) === "ksplashqml";
+    }
+
+    // Any splash window: the login splash, or an app's own (GIMP, LibreOffice).
+    function isSplash(w) {
+        return !!w && (!!w.splash || isLoginSplash(w));
+    }
 
     function isOverlay(w) {
         return !!w && w.pid <= 0 && String(w.caption) === OVERLAY_TITLE;
@@ -1727,10 +1742,16 @@ function createDriver(env) {
             var o = order[j];
             if (!o || o.deleted || o.minimized || String(o.caption) === OVERLAY_TITLE) continue;
             if (o.desktopWindow || o.dock || o.popupWindow) continue;
-            if (!(o.normalWindow || o.dialog || o.utility || o.notification || o.criticalNotification)) continue;
-            if (!kwinVisible(o) || !onCurrentActivity(o)) continue;
+            var splash = isSplash(o);
+            if (!splash && !(o.normalWindow || o.dialog || o.utility || o.notification || o.criticalNotification)) continue;
+            // An app's splash only hides the border while it is on show on
+            // this desktop and activity, like any other window. The login
+            // splash sits above the first windows of a session whatever the
+            // desktop or activity, and a border painted over it would show
+            // through before it fades.
+            if (!isLoginSplash(o) && (!kwinVisible(o) || !onCurrentActivity(o))) continue;
             var r = copyRect(o.frameGeometry);
-            if (crossesBand(r, outer, thickness)) out.push({ w: o, rect: r });
+            if (crossesBand(r, outer, thickness)) out.push({ w: o, rect: r, splash: splash });
         }
         return out;
     }
@@ -1843,7 +1864,7 @@ function createDriver(env) {
                 var cuts = panelsAbove(w, outer);
                 for (var a = 0; a < above.length; a++) {
                     var ost = stOf(above[a].w);
-                    if (isTiled(st) && ost && !isTiled(ost) && !above[a].w.fullScreen) {
+                    if (!above[a].splash && isTiled(st) && ost && !isTiled(ost) && !above[a].w.fullScreen) {
                         cuts.push(above[a].rect);
                         continue;
                     }
