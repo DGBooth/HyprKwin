@@ -2058,6 +2058,17 @@ function createDriver(env) {
         });
     }
 
+    // The timer can fire a little early, so it releases the leaving windows
+    // itself rather than leave it to a clock comparison. On its own, so each
+    // monitor's timer keeps its own space.
+    function parkLeavingSoon(space, held) {
+        env.after(LEAVE_DELAY, function () {
+            if (stageHeld[space] === held) held.leaveAt = 0;
+            log("stage leave timer fired at", Date.now(), "held:", !!stageHeld[space]);
+            relayout();
+        });
+    }
+
     function stageTransitions(strips) {
         var now = {};
         strips.forEach(function (s) {
@@ -2093,13 +2104,7 @@ function createDriver(env) {
             held.played = true;
             held.leaveAt = env.after ? Infinity : Date.now() + LEAVE_DELAY;
             log("stage transition played", space, "leaving:", held.leaving.length, "at", Date.now());
-            // The timer can fire a little early, so it releases the leaving
-            // windows itself rather than leave it to a clock comparison.
-            if (held.leaving.length && env.after) env.after(LEAVE_DELAY, function () {
-                if (stageHeld[space] === held) held.leaveAt = 0;
-                log("stage leave timer fired at", Date.now(), "held:", !!stageHeld[space]);
-                relayout();
-            });
+            if (held.leaving.length && env.after) parkLeavingSoon(space, held);
             var box = copyRect(cur.strip);
             cards.forEach(function (c) { box = unite(unite(box, c.from), c.to); });
             // The strip's horizon, so the cards turn as its previews do.
