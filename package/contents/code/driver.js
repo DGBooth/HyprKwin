@@ -1497,12 +1497,22 @@ function createDriver(env) {
         return !!a && g.width >= a.width - 2 && g.height >= a.height - 2;
     }
 
+    // A tiled window can end up flagged maximized without being resized (an app
+    // restoring its state, or one maximized while parked for the stage): it is
+    // then drawn with square corners and no longer placed. A real maximize
+    // changes its size, or its tile is the work area; one in a single direction
+    // is never stale. The size is what tells, not the position: KWin pulls a
+    // parked window it flags part way back on screen.
+    // r is where the window belongs: st.placed is cleared when the flag changes.
+    function staleMaximize(st, r) {
+        var w = st.w, g = w.frameGeometry;
+        if (w.maximizeMode !== 3 || w.fullScreen || !isTiled(st) || fillsWorkArea(w)) return false;
+        return Math.abs(g.width - r.width) <= 2 && Math.abs(g.height - r.height) <= 2;
+    }
+
     function apply(st, r, shown) {
         var w = st.w;
-        // A tiled window can end up flagged maximized (an app restoring its state,
-        // or one maximized while parked for the stage): it is then drawn with
-        // square corners and no longer placed. A real maximize fills the work area.
-        if (isMaximized(w) && !w.fullScreen && isTiled(st) && !fillsWorkArea(w)) {
+        if (staleMaximize(st, r)) {
             log("stale maximize, unflagging", w.caption, JSON.stringify(w.frameGeometry), w.output ? w.output.name : "-", JSON.stringify(w.output ? workArea(w.output, desktopFor(w.output)) : null));
             w.setMaximize(false, false);
             st.placed = null;

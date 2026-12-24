@@ -33,8 +33,8 @@
 ### Fixed
 
 - **Stage windows keep their rounded corners**: a tiled window that ended up
-  flagged maximized (an app restoring its maximized state, say) was drawn
-  square and could leave its tile.
+  flagged maximized while still in its tile (an app restoring its maximized
+  state, say) was drawn square and no longer placed.
 - **A window dropped on another monitor's stage takes that stage**, and the
   one there goes to its strip, instead of the two swapping places across
   monitors.

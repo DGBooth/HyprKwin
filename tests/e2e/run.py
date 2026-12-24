@@ -738,6 +738,92 @@ def fullscreen_and_maximize(sb):
     sb.wait_for(lambda s: sb.geometry("B", s) == RIGHT, "B restored")
 
 
+def on_window(sb, title, js):
+    """What js, an expression using w for the window titled so, gives in KWin."""
+    return sb.kwin_js("(function (w) { return %s; })(Workspace.stackingOrder.find(w => w.caption === '%s'))" % (js, title))
+
+
+def maximize_mode(sb, title):
+    """KWin's: 0 not maximized, 1 vertically, 2 horizontally, 3 both."""
+    return int(on_window(sb, title, "w.maximizeMode"))
+
+
+def stays_maximized(sb, title, mode, what):
+    end = time.time() + 5
+    while maximize_mode(sb, title) != mode:
+        if time.time() > end:
+            raise AssertionError("%s: never got there (mode %d)" % (what, maximize_mode(sb, title)))
+    sb.settle(1.0)
+    eq(maximize_mode(sb, title), mode, what)
+
+
+@test
+def a_tiled_window_stays_maximized_one_way(sb):
+    """Maximized only vertically or horizontally, it does not fill the work
+    area, but it is no stale flag."""
+    sb.spawn("A")
+    sb.spawn("B")
+    sb.spawn("C")
+    on_window(sb, "C", "w.setMaximize(true, false)")
+    stays_maximized(sb, "C", 1, "vertically")
+    eq(sb.geometry("C")[1::2], (0, 1080), "C as tall as the screen")
+    on_window(sb, "C", "w.setMaximize(false, true)")
+    stays_maximized(sb, "C", 2, "horizontally")
+    eq(sb.geometry("C")[::2], (0, 1920), "C as wide as the screen")
+
+
+@test
+def an_app_can_maximize_itself(sb):
+    sb.spawn("A")
+    sb.spawn("B", extra=("--maximize-after", "1500"))
+    eq(sb.geometry("B"), RIGHT, "B tiled first")
+    stays_maximized(sb, "B", 3, "B")
+    eq(sb.geometry("B"), (0, 0, 1920, 1080), "over the whole screen")
+
+
+@test(config={"GapsIn": 0, "GapsOut": 0})
+def maximize_without_gaps_stays(sb):
+    """A window alone, without gaps: its tile is the work area, so maximizing
+    does not move it, and it is still no stale flag."""
+    sb.spawn("A")
+    sb.invoke("maximize")
+    stays_maximized(sb, "A", 3, "A")
+
+
+def flag_maximized(sb, title):
+    """Leave a window flagged maximized where it is, as an app restoring its
+    state can. HyprKwin takes the flag off at once, so its log says whether
+    the window really got into that state."""
+    seen = sb.log_path.read_text(errors="replace").count("stale maximize, unflagging " + title)
+    on_window(sb, title, "(g => { w.setMaximize(true, true); w.frameGeometry = g; })"
+                         "(Qt.rect(w.frameGeometry.x, w.frameGeometry.y, w.frameGeometry.width, w.frameGeometry.height))")
+    sb.settle(1.0)
+    if maximize_mode(sb, title) == 3 and sb.geometry(title) == (0, 0, 1920, 1080):
+        raise Skip("KWin maximized the window for real")
+    eq(sb.log_path.read_text(errors="replace").count("stale maximize, unflagging " + title) > seen, True,
+       "%s flagged, and the flag seen" % title)
+
+
+@test(config={"Debug": "true"})
+def a_stale_maximize_flag_is_taken_off(sb):
+    sb.spawn("A")
+    sb.spawn("B")
+    flag_maximized(sb, "B")
+    eq(maximize_mode(sb, "B"), 0, "B's flag gone")
+    eq(sb.geometry("B"), RIGHT, "B in its tile")
+
+
+@test(config={"DefaultLayout": 4, "StageWidth": 220, "Debug": "true"})
+def a_stale_maximize_flag_is_taken_off_in_the_strip(sb):
+    sb.spawn("A")
+    sb.spawn("B")
+    flag_maximized(sb, "A")
+    eq(maximize_mode(sb, "A"), 0, "A's flag gone")
+    x, y, w, h = dict(stage_previews(sb))["A"]
+    sb.input().click(x + w // 2, y + h // 2)
+    sb.wait_for(lambda s: sb.geometry("A", s) == (235, 10, 1675, 1060), "A on the stage", timeout=5)
+
+
 @test(config={"GapsIn": 0, "GapsOut": 10, "GapsOutLeft": 50, "GapsOutBottom": 0})
 def outer_gaps_can_differ_per_side(sb):
     """A side with a gap of its own keeps it; the rest follow GapsOut."""
