@@ -229,7 +229,7 @@
        </item>
        <item row="19" column="1">
         <widget class="QComboBox" name="kcfg_StageSide">
-         <property name="toolTip"><string>In the stage layout the focused window takes the stage, and the workspace's other windows wait beside it as live previews, most recently used at the top. Click one to bring it onto the stage. The previews have a strip of their own, so the stage window never covers them.</string></property>
+         <property name="toolTip"><string>In the stage layout the focused window takes the stage, and the workspace's other windows wait beside it as live previews. Click one to bring it onto the stage. The previews have a strip of their own, so the stage window never covers them.</string></property>
          <item><property name="text"><string>On the left</string></property></item>
          <item><property name="text"><string>On the right</string></property></item>
         </widget>
@@ -246,16 +246,45 @@
          <property name="toolTip"><string>How wide the strip of previews is in the stage layout.</string></property>
         </widget>
        </item>
+       <item row="21" column="0">
+        <widget class="QLabel" name="stageGapLabel"><property name="text"><string>Gap beside the previews:</string></property></widget>
+       </item>
        <item row="21" column="1">
+        <widget class="QSpinBox" name="kcfg_StageGap">
+         <property name="suffix"><string> px</string></property>
+         <property name="specialValueText"><string>Default (padding + inner gap)</string></property>
+         <property name="minimum"><number>-1</number></property>
+         <property name="maximum"><number>200</number></property>
+         <property name="toolTip"><string>The space between the previews and the window on the stage. At the lowest setting it is the strip's own padding plus the inner gap.</string></property>
+        </widget>
+       </item>
+       <item row="22" column="0">
+        <widget class="QLabel" name="previewQualityLabel"><property name="text"><string>Preview sharpness:</string></property></widget>
+       </item>
+       <item row="22" column="1">
+        <widget class="QSpinBox" name="kcfg_PreviewQuality">
+         <property name="suffix"><string>×</string></property>
+         <property name="minimum"><number>1</number></property>
+         <property name="maximum"><number>4</number></property>
+         <property name="toolTip"><string>How finely the stage previews are drawn before they are shrunk and turned: higher is sharper and smoother, and takes a little more graphics memory. At 1× the window is shrunk straight to the preview's size.</string></property>
+        </widget>
+       </item>
+       <item row="23" column="1">
+        <widget class="QCheckBox" name="kcfg_StageKeepOrder">
+         <property name="text"><string>The strip keeps its order, as in Stage Manager</string></property>
+         <property name="toolTip"><string>On: the window leaving the stage takes the place of the preview you chose, and nothing else moves; only the window a newly opened one replaces goes to the top. Off: the most recently used window is always at the top.</string></property>
+        </widget>
+       </item>
+       <item row="24" column="1">
         <widget class="QCheckBox" name="kcfg_LayoutOsd">
          <property name="text"><string>Show a message when the layout or split changes</string></property>
          <property name="toolTip"><string>A short on-screen message naming the new layout, or which way a window just split, on the monitor you are using.</string></property>
         </widget>
        </item>
-       <item row="22" column="0">
+       <item row="25" column="0">
         <widget class="QLabel" name="iconBelowLabel"><property name="text"><string>Show tiles smaller than:</string></property></widget>
        </item>
-       <item row="22" column="1">
+       <item row="25" column="1">
         <widget class="QSpinBox" name="kcfg_IconBelow">
          <property name="suffix"><string> px as their app's icon</string></property>
          <property name="specialValueText"><string>never as icons</string></property>
@@ -264,7 +293,7 @@
          <property name="toolTip"><string>A tile too narrow or short to use shows its app's icon instead, until you zoom into it. Clicking the icon zooms in until the window is big enough.</string></property>
         </widget>
        </item>
-       <item row="23" column="1">
+       <item row="26" column="1">
         <widget class="QCheckBox" name="kcfg_ZoomEscape">
          <property name="text"><string>While zoomed in (Meta+Z), Escape zooms back out</string></property>
          <property name="toolTip"><string>Escape is taken from your apps for as long as the zoom lasts, and given back the moment you are zoomed all the way out.</string></property>

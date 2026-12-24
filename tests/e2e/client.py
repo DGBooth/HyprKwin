@@ -42,6 +42,7 @@ def main():
     ap.add_argument("--app-id", default="hyprkwin.test")
     ap.add_argument("--size", default="400x300")
     ap.add_argument("--fixed", action="store_true", help="fixed size (min == max)")
+    ap.add_argument("--maximize-after", type=int, help="maximize itself this many ms after opening")
     ap.add_argument("--dialog", action="store_true", help="open a transient dialog too")
     ap.add_argument("--color", help="fill colour, e.g. #ff0000 (default: random)")
     ap.add_argument("--menu", action="store_true", help="open a context menu on right-click")
@@ -76,6 +77,9 @@ def main():
         d.setWindowTitle(args.title + " dialog")
         d.resize(300, 200)
         d.show()
+    if args.maximize_after:
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(args.maximize_after, win.showMaximized)
     if args.move_to:
         from PySide6.QtCore import QTimer
         x, y = (int(v) for v in args.move_to.split(","))
