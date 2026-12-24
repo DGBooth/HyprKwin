@@ -3856,9 +3856,9 @@ def stage_previews(sb, s=None):
 @test(config={"DefaultLayout": 4, "StageWidth": 220})
 def stage_layout_previews_the_other_windows(sb):
     """After macOS's Stage Manager: the focused window on the stage, beside a
-    strip of previews of the rest, most recently used first, which has room
-    of its own. The rest wait off screen; clicking a preview brings that
-    window onto the stage."""
+    strip of previews of the rest, which has room of its own. The rest wait
+    off screen; clicking a preview brings that window onto the stage, and the
+    one leaving it takes the preview's place."""
     sb.spawn("A")
     eq(sb.geometry("A"), FULL, "one window: no strip, the whole area")
     sb.spawn("B")
@@ -3868,7 +3868,7 @@ def stage_layout_previews_the_other_windows(sb):
     eq(sb.geometry("C", s), (235, 10, 1675, 1060), "C, focused, on the stage beside the strip")
     eq([sb.geometry(t, s)[0] > 1920 for t in "AB"], [True, True], "A and B wait off screen")
     previews = stage_previews(sb, s)
-    eq([c for c, _ in previews], ["B", "A"], "previews, most recently used first")
+    eq([c for c, _ in previews], ["B", "A"], "previews, the last one replaced first")
     eq(all(10 <= r[0] and r[0] + r[2] <= 230 for _, r in previews), True, "inside the strip: %r" % (previews,))
     x, y, w, h = previews[1][1]
     sb.input().click(x + w // 2, y + h // 2)        # A's preview
@@ -3877,11 +3877,11 @@ def stage_layout_previews_the_other_windows(sb):
     eq(s["windows"][s["active"]]["caption"], "A", "clicking A's preview focuses it")
     eq(sb.geometry("A", s), (235, 10, 1675, 1060), "and brings it onto the stage")
     eq(sb.geometry("C", s)[0] > 1920, True, "C waits off screen now")
-    eq([c for c, _ in stage_previews(sb, s)], ["C", "B"], "at the top of the strip")
+    eq([c for c, _ in stage_previews(sb, s)], ["B", "C"], "in A's place in the strip")
     sb.invoke("cycleNext")
     s = sb.state()
     eq(s["windows"][s["active"]]["caption"], "B", "cycling brings the next one on")
-    eq(sb.geometry("B", s), (235, 10, 1675, 1060), "onto the stage")
+    sb.wait_for(lambda s: sb.geometry("B", s) == (235, 10, 1675, 1060), "B onto the stage once its card lands")
     sb.invoke("layoutDwindle")
     s = sb.state()
     eq(stage_previews(sb, s), [], "another layout has no strip")
@@ -3972,7 +3972,8 @@ def overlays_at(sb, x, y):
 def stage_switch_flies_the_windows_across(sb):
     """The strip between previews is the desktop's. Switching, the new
     window's card grows out of its preview while the old one's shrinks into
-    the strip; the real windows stay put until the cards land, then swap.
+    the strip. The window leaving goes as soon as its card covers it; the one
+    arriving waits until the cards land.
     Slowed down (Plasma's animation speed) so the middle can be seen."""
     (sb.base / "config" / "kdeglobals").write_text("[KDE]\nAnimationDurationFactor=8\n")
     sb.restart()
@@ -3987,13 +3988,13 @@ def stage_switch_flies_the_windows_across(sb):
     time.sleep(0.6)
     s = sb.state()
     eq(s["windows"][s["active"]]["caption"], "A", "A has the focus at once")
-    eq(sb.geometry("C", s)[:2], (235, 10), "C stays on the stage while the cards fly")
+    eq(sb.geometry("C", s)[0] > 1920, True, "C gone from behind its card: %r" % (sb.geometry("C", s),))
     eq(sb.geometry("A", s)[0] > 1920, True, "A out of sight until its card lands: %r" % (sb.geometry("A", s),))
     eq(any(r[2] > 1000 for r in overlays_at(sb, 960, 540)), True, "the transition is over the stage")
     sb.wait_for(lambda s: sb.geometry("A", s)[:2] == (235, 10), "A on the stage once the cards land", timeout=8)
     s = sb.state()
     eq(sb.geometry("C", s)[0] > 1920, True, "and C waits off screen")
-    eq([c for c, _ in stage_previews(sb, s)], ["C", "B"], "at the top of the strip")
+    eq([c for c, _ in stage_previews(sb, s)], ["B", "C"], "in A's place in the strip")
     end = time.time() + 6                       # KWin fades it out, slowly here
     while time.time() < end and overlays_at(sb, 960, 540):
         time.sleep(0.3)
