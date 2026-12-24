@@ -1995,9 +1995,8 @@ function createDriver(env) {
     // card per window, when each has a place there to fly from and to. A
     // dropped preview flies from where it was dropped, and the windows already
     // on the stage make room as any re-tile does. Meanwhile the windows coming
-    // and going stay where they were, the new ones parked (so their thumbnails
-    // keep drawing) and the old ones on the stage (so it is never empty), and
-    // take their places when the cards land.
+    // stay parked (so their thumbnails keep drawing) until the cards land; the
+    // ones going are parked as soon as their cards cover them (LEAVE_DELAY).
     var lastStage = {};             // space -> {ids, rects, slots: {id: rect}} as last drawn
     var stageHeld = {};             // space -> {target, incoming, outgoing, from, fromRects, played, until}
     var pendingDrop = null;         // {rects}: a preview just dropped on the stage
@@ -2205,8 +2204,8 @@ function createDriver(env) {
     }
 
     // The stage layout's strip: a live preview of each window waiting off
-    // stage, most recently used at the top, sized to the window's shape and
-    // as many as fit, centred down the strip.
+    // stage, in the engine's order (see stageKeepOrder), sized to the window's
+    // shape and as many as fit, centred down the strip.
     var STAGE_PAD = 18, STAGE_SPACING = 22;
 
     // The wheel over a preview (Qt's angle delta, 120 to a notch, upwards

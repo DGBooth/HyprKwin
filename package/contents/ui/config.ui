@@ -229,7 +229,7 @@
        </item>
        <item row="19" column="1">
         <widget class="QComboBox" name="kcfg_StageSide">
-         <property name="toolTip"><string>In the stage layout the focused window takes the stage, and the workspace's other windows wait beside it as live previews, most recently used at the top. Click one to bring it onto the stage. The previews have a strip of their own, so the stage window never covers them.</string></property>
+         <property name="toolTip"><string>In the stage layout the focused window takes the stage, and the workspace's other windows wait beside it as live previews. Click one to bring it onto the stage. The previews have a strip of their own, so the stage window never covers them.</string></property>
          <item><property name="text"><string>On the left</string></property></item>
          <item><property name="text"><string>On the right</string></property></item>
         </widget>

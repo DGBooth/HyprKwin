@@ -300,10 +300,11 @@ function createEngine(userConfig) {
     }
 
     // After macOS's Stage Manager: the focused window takes the stage, the
-    // area beside a strip of previews of the space's other windows, most
-    // recently used first. Those wait off screen (the driver parks them) and
-    // the driver draws their previews in the strip, which is reserved so the
-    // stage never covers it. With everything on the stage there is no strip.
+    // area beside a strip of previews of the space's other windows. They keep
+    // their slots, or with stageKeepOrder off come most recently used first.
+    // Those windows wait off screen (the driver parks them) and the driver
+    // draws their previews in the strip, which is reserved so the stage never
+    // covers it. With everything on the stage there is no strip.
     //
     // Windows can share the stage, as a set (a preview dropped on the stage
     // joins it): the set holding the focused window is on the stage, split
@@ -898,7 +899,7 @@ function createEngine(userConfig) {
         // Returns {windows: {id: rect}, groups: [{space, rect, wins, active}],
         // hidden: [ids of inactive group members],
         // offscreen: [ids a scrolling or stage layout has no room for],
-        // strip: [ids a stage layout previews, most recently used first],
+        // strip: [ids a stage layout previews, in the strip's order],
         // stripSets: [[ids]] each preview's windows, that one first,
         // stage: [ids] on the stage, waiting: {id: rect} the tile each one
         // waiting there will have on it, stripArea: where it previews them}.
