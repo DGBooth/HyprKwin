@@ -59,6 +59,7 @@ function createDriver(env) {
     var stageStrips = {};           // space -> {area, ids} of a stage layout on screen
     var lastDim = null;             // what the scratchpad has dimmed (see scratchpadDim)
     var stageScroll = {};           // space -> the first set its strip shows, when not all fit
+    var stageReveal = {};           // space -> windows that just left its stage, to scroll into view
     var stageWheel = {};            // space -> wheel turned over its strip, short of a notch
     var lastStagePreviews = [];     // [{space, ids}] as drawn
     var zoomKeysOn = false;         // Escape held to zoom back out
@@ -2013,10 +2014,14 @@ function createDriver(env) {
     }
 
     function stageSwitch(space, stageIds) {
-        // A new stage: the strip goes back to its top, where the windows
-        // that just left it wait.
+        // A new stage: the strip shows where the windows that just left it
+        // wait. That is its top, or with stageKeepOrder the chosen preview's
+        // slot, which can be anywhere: stagePreviews() scrolls to it.
         var shownBefore = lastStage[space];
-        if (shownBefore && shownBefore.ids.join() !== stageIds.join()) stageScroll[space] = 0;
+        if (shownBefore && shownBefore.ids.join() !== stageIds.join()) {
+            if (cfg.stageKeepOrder) stageReveal[space] = shownBefore.ids.filter(function (id) { return stageIds.indexOf(id) < 0; });
+            else stageScroll[space] = 0;
+        }
         var held = stageHeld[space];
         if (held) {
             if (held.target.join() === stageIds.join() && Date.now() < held.until) return;
@@ -2230,10 +2235,13 @@ function createDriver(env) {
             var screen = screens().filter(function (sc) { return contains(sc.geometry, mid); })[0];
             if (screen && fullscreenScreens[screen.name]) continue;
             var w = a.width - 2 * STAGE_PAD, all = [];
+            var reveal = stageReveal[space] || [], revealAt = -1;
+            delete stageReveal[space];
             var sets = strip.sets || strip.ids.map(function (id) { return [id]; });
             for (var i = 0; i < sets.length; i++) {
                 var members = sets[i].map(function (id) { return tracked[id]; }).filter(function (m) { return !!m; });
                 if (!members.length) continue;
+                if (revealAt < 0 && sets[i].some(function (id) { return reveal.indexOf(id) >= 0; })) revealAt = all.length;
                 var st = members[0], g = st.w.frameGeometry;
                 var h = Math.round(Math.max(w * 0.45, Math.min(w * 1.3, w * g.height / Math.max(1, g.width))));
                 // A set's windows are stacked, the most recently used in
@@ -2262,6 +2270,11 @@ function createDriver(env) {
                 var lastFirst = all.length - 1;
                 while (lastFirst > 0 && span(lastFirst - 1, all.length) <= room) lastFirst--;
                 first = Math.max(0, Math.min(stageScroll[space] || 0, lastFirst));
+                // No further than it takes to show the window that just left.
+                if (revealAt >= 0) {
+                    first = Math.min(first, revealAt);
+                    while (first < revealAt && span(first, revealAt + 1) > room) first++;
+                }
             }
             stageScroll[space] = first;
             var items = [], used = 0;

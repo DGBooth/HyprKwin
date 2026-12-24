@@ -4116,8 +4116,9 @@ def stage_sets_come_apart(sb):
 @test(config={"DefaultLayout": 4})
 def stage_strip_scrolls_when_full(sb):
     """More windows waiting than the strip has room for: the wheel over a
-    preview scrolls it by whole previews, and a new stage takes it back to
-    the top."""
+    preview scrolls it by whole previews. Choosing one leaves it there, the
+    window that left in its place; a new window takes it back to the top,
+    where the one it replaced waits."""
     for i in range(10):
         sb.spawn("W%d" % i)
     s = sb.state()
@@ -4140,8 +4141,116 @@ def stage_strip_scrolls_when_full(sb):
     sb.settle(1.0)
     s = sb.state()
     eq(s["windows"][s["active"]]["caption"], "W0", "W0 on the stage")
-    eq((s["stagePreviews"][0]["first"], stage_previews(sb, s)[0][0]), (0, "W9"),
-       "the strip back at its top, where the window that left waits")
+    eq((s["stagePreviews"][0]["first"], stage_previews(sb, s)[-1][0]), (2, "W9"),
+       "the strip where it was, the window that left in W0's place")
+    x, y, w, h = stage_previews(sb, s)[0][1]
+    sb.input().scroll(x + w // 2, y + h // 2, -1, 1 if kwin_version() >= (6, 8) else 8)
+    sb.settle(0.5)
+    eq(sb.state()["stagePreviews"][0]["first"], 1, "and the wheel still scrolls it")
+    sb.spawn("New")
+    sb.settle(1.0)
+    s = sb.state()
+    eq((s["stagePreviews"][0]["first"], stage_previews(sb, s)[0][0]), (0, "W0"),
+       "a new window: back at the top, where the one it replaced waits")
+
+
+@test(config={"DefaultLayout": 4})
+def stage_strip_scrolls_to_the_window_that_left(sb):
+    """A window out of view in the strip, focused without its preview (from
+    the task manager, say): the strip scrolls down to its place, where the
+    window that left now waits."""
+    for i in range(10):
+        sb.spawn("W%d" % i)
+    s = sb.state()
+    eq(s["stagePreviews"][0]["first"], 0, "at the top")
+    eq("W0" in [c for c, _ in stage_previews(sb, s)], False, "W0 out of view")
+    on_window(sb, "W0", "(Workspace.activeWindow = w).caption")
+    sb.settle(1.0)
+    s = sb.state()
+    eq(active_caption(sb, s), "W0", "W0 on the stage")
+    eq((s["stagePreviews"][0]["first"], stage_previews(sb, s)[-1][0]), (2, "W9"), "W9 in view, in W0's place")
+
+
+@test(config={"DefaultLayout": 4, "StageKeepOrder": "false"})
+def stage_strip_can_put_the_last_used_first(sb):
+    """With "The strip keeps its order" off, the window that left tops the
+    strip, which goes back there."""
+    for i in range(10):
+        sb.spawn("W%d" % i)
+    x, y, w, h = stage_previews(sb)[0][1]
+    for _ in range(2):
+        sb.input().scroll(x + w // 2, y + h // 2, 1, 1 if kwin_version() >= (6, 8) else 8)
+        sb.settle(0.5)
+    s = sb.state()
+    eq(s["stagePreviews"][0]["first"], 2, "scrolled down")
+    x, y, w, h = stage_previews(sb, s)[-1][1]
+    sb.input().click(x + w // 2, y + h // 2)
+    sb.settle(1.0)
+    s = sb.state()
+    eq((s["stagePreviews"][0]["first"], stage_previews(sb, s)[0][0]), (0, "W9"), "W9 on top, and in view")
+
+
+@test(config={"DefaultLayout": 4})
+def stage_switch_is_animated_from_a_scrolled_strip(sb):
+    """The card of the window leaving needs a place in view to land."""
+    (sb.base / "config" / "kdeglobals").write_text("[KDE]\nAnimationDurationFactor=8\n")
+    sb.restart()
+    for i in range(10):
+        sb.spawn("W%d" % i)
+    sb.settle(1.0)
+    x, y, w, h = stage_previews(sb)[0][1]
+    for _ in range(2):
+        sb.input().scroll(x + w // 2, y + h // 2, 1, 1 if kwin_version() >= (6, 8) else 8)
+        sb.settle(0.5)
+    eq(overlays_at(sb, 960, 540), [], "nothing over the stage yet")
+    s = sb.state()
+    caption, (x, y, w, h) = stage_previews(sb, s)[-1]
+    eq(caption, "W0", "scrolled to the last")
+    sb.input().click(x + w // 2, y + h // 2)
+    time.sleep(0.6)
+    eq(any(r[2] > 1000 for r in overlays_at(sb, 960, 540)), True, "the transition is over the stage")
+
+
+@test(outputs=2, config={"DefaultLayout": 4})
+def stage_strips_scroll_on_their_own_monitor(sb):
+    """A stage on each monitor: choosing far down one strip keeps it there,
+    and leaves the other alone."""
+    for i in range(10):
+        sb.spawn("L%d" % i)
+    sb.invoke("focusNextMonitor")
+    sb.spawn("R0")
+    sb.spawn("R1")
+    sb.invoke("focusNextMonitor")
+
+    def strip(s):
+        return [p for p in s["stagePreviews"] if p["total"] == 9][0]
+
+    def previews(s):
+        p = strip(s)
+        return [(s["windows"][i]["caption"], r) for i, r in zip(p["ids"], p["rects"])]
+
+    s = sb.state()
+    eq(len(s["stagePreviews"]), 2, "a strip on each monitor")
+    x, y, w, h = previews(s)[0][1]
+    for _ in range(2):
+        sb.input().scroll(x + w // 2, y + h // 2, 1, 1 if kwin_version() >= (6, 8) else 8)
+        sb.settle(0.5)
+    s = sb.state()
+    caption, (x, y, w, h) = previews(s)[-1]
+    eq(caption, "L0", "scrolled to the last")
+    leaving = active_caption(sb, s)
+
+    def other(s):
+        return [(p["ids"], p["first"]) for p in s["stagePreviews"] if p["total"] != 9]
+
+    before = other(s)
+    sb.input().click(x + w // 2, y + h // 2)
+    sb.settle(1.0)
+    s = sb.state()
+    eq((strip(s)["first"], previews(s)[-1][0]), (2, leaving), "the strip where it was, the window that left in L0's place")
+    eq(active_caption(sb, s), "L0", "L0 on the stage")
+    eq(sb.geometry(leaving, s)[0] > 3840, True, "the window that left past the last monitor")
+    eq(other(s), before, "the other monitor's strip as it was")
 
 
 @test(config={"DefaultLayout": 4, "StageSide": 1, "StageWidth": 260})
