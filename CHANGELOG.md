@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
+
+*HyprKwin animations unchanged: 1.2.0 is still current.*
 
 ### Added
 
