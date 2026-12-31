@@ -38,7 +38,7 @@ var DEFAULT_CONFIG = {
     stageGap: -1,
     // The strip keeps its order, as in Stage Manager (the window leaving the
     // stage takes the chosen preview's slot); off, most recently used first.
-    stageKeepOrder: true,
+    stageKeepOrder: false,
     stagePad: 18,
     // Must match StageCard.qml's angle and distance. A card of width w, turned
     // about its outer edge, reaches w*cos(a) / (1 + w*sin(a)/distance).
@@ -300,8 +300,8 @@ function createEngine(userConfig) {
     }
 
     // After macOS's Stage Manager: the focused window takes the stage, the
-    // area beside a strip of previews of the space's other windows. They keep
-    // their slots, or with stageKeepOrder off come most recently used first.
+    // area beside a strip of previews of the space's other windows. They come
+    // most recently used first, or with stageKeepOrder on keep their slots.
     // Those windows wait off screen (the driver parks them) and the driver
     // draws their previews in the strip, which is reserved so the stage never
     // covers it. With everything on the stage there is no strip.

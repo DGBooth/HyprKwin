@@ -418,7 +418,7 @@ Deno.test("stage layout: the focused window beside a strip of the others, most r
     e.focused("a");                             // a preview clicked
     l = e.layout(S);
     assert(l.windows.a && !l.windows.c, "a takes the stage");
-    assertEquals(l.strip, ["b", "c"], "and c takes a's place in the strip; b stays where it was");
+    assertEquals(l.strip, ["c", "b"], "and c goes to the top of the strip");
     assertEquals(e.moveDivider("a", 100, 0), false, "nothing to resize");
     assertEquals(e.cycleWindow("a", 1), "b", "cycling moves through them in layout order");
 });
@@ -449,7 +449,7 @@ Deno.test("stage layout: stageGap sets the space between the previews and the st
 });
 
 Deno.test("stage layout: the strip keeps its order; a new window's predecessor goes to the top", () => {
-    const e = eng({ defaultLayout: "stage", stageWidth: 200 });
+    const e = eng({ defaultLayout: "stage", stageWidth: 200, stageKeepOrder: true });
     ["a", "b", "c", "d"].forEach(function (id) { e.add(id, S); e.focused(id); });
     let l = e.layout(S, AREA);
     assertEquals(l.strip, ["c", "b", "a"], "d on the stage");
@@ -464,13 +464,23 @@ Deno.test("stage layout: the strip keeps its order; a new window's predecessor g
     assertEquals(l.strip, ["a", "c", "b"], "a closed window's preview goes; the rest keep their order");
 });
 
-Deno.test("stage layout: with stageKeepOrder off, the strip is most recently used first", () => {
-    const e = eng({ defaultLayout: "stage", stageWidth: 200, stageKeepOrder: false });
+Deno.test("stage layout: by default, the strip is most recently used first", () => {
+    const e = eng({ defaultLayout: "stage", stageWidth: 200 });
     ["a", "b", "c", "d"].forEach(function (id) { e.add(id, S); e.focused(id); });
     let l = e.layout(S, AREA);
     assertEquals(l.strip, ["c", "b", "a"], "d on the stage");
     e.focused("a"); l = e.layout(S);
     assertEquals(l.strip, ["d", "c", "b"], "d, just left, goes to the top and the others move down");
+});
+
+Deno.test("stage sets: with stageKeepOrder on, a set takes the chosen preview's slot", () => {
+    const e = eng({ defaultLayout: "stage", stageWidth: 200, stageKeepOrder: true });
+    ["a", "b", "c", "d"].forEach(function (id) { e.add(id, S); e.focused(id); });
+    e.layout(S, AREA);
+    e.joinStage("c", "d"); e.focused("d");
+    assertEquals(e.layout(S).stripSets, [["b"], ["a"]]);
+    e.focused("a");
+    assertEquals(e.layout(S).stripSets, [["b"], ["d", "c"]], "in a's place");
 });
 
 Deno.test("stage sets: windows share the stage and go to the strip together", () => {
@@ -489,8 +499,8 @@ Deno.test("stage sets: windows share the stage and go to the strip together", ()
     e.focused("a");                               // a preview clicked
     l = e.layout(S);
     assertEquals(l.stage, ["a"]);
-    assertEquals(l.stripSets, [["b"], ["d", "c"]], "the set waits as one preview, d first, in a's place");
-    assertEquals(l.strip, ["b", "d"]);
+    assertEquals(l.stripSets, [["d", "c"], ["b"]], "the set waits as one preview, d first");
+    assertEquals(l.strip, ["d", "b"]);
     assertEquals(l.offscreen.sort(), ["b", "c", "d"]);
     assertEquals([l.waiting.d, l.waiting.c, l.waiting.b],
                  [{ x: 200, y: 0, width: 860, height: 1080 }, { x: 1060, y: 0, width: 860, height: 1080 },
