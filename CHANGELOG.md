@@ -45,6 +45,9 @@
 - **Clipboard helpers are never tiled**: wl-clipboard opens a window for a
   moment on every selection when a clipboard syncer (VirtualBox's shared
   clipboard, say) runs it, and each one took the stage.
+- **The login splash is left alone**: it is never tiled, and the focus
+  border of the first window no longer shows on top of it before it fades.
+  An app's own splash is no longer drawn over by borders either.
 
 ## 1.2.1
 
