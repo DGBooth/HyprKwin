@@ -634,7 +634,7 @@ Item { Timer { interval: 100; running: true; onTriggered: {
                 line = [l for l in text.splitlines() if "HYPRKWIN_STATE" in l][-1]
                 try:
                     return json.loads(line.split("HYPRKWIN_STATE ", 1)[1])
-                except json.JSONDecodeError:
+                except (IndexError, json.JSONDecodeError):
                     pass  # KWin is still writing the line; read it again
             time.sleep(0.05)
         raise RuntimeError("no state dump")

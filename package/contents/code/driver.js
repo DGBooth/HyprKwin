@@ -59,6 +59,7 @@ function createDriver(env) {
     var stageStrips = {};           // space -> {area, ids} of a stage layout on screen
     var lastDim = null;             // what the scratchpad has dimmed (see scratchpadDim)
     var stageScroll = {};           // space -> the first set its strip shows, when not all fit
+    var stageReveal = {};           // space -> windows that just left its stage, to scroll into view
     var stageWheel = {};            // space -> wheel turned over its strip, short of a notch
     var lastStagePreviews = [];     // [{space, ids}] as drawn
     var zoomKeysOn = false;         // Escape held to zoom back out
@@ -738,6 +739,8 @@ function createDriver(env) {
             columnWidth: Math.max(0.1, Math.min(1, num(rc("ColumnWidth", "0.5"), 0.5))),
             stageSide: num(rc("StageSide", 0), 0) === 1 ? "right" : "left",
             stageWidth: Math.max(80, Math.min(600, num(rc("StageWidth", 220), 220))),
+            stageGap: Math.max(-1, Math.min(200, num(rc("StageGap", -1), -1))),
+            previewQuality: Math.max(1, Math.min(4, num(rc("PreviewQuality", 3), 3))),
             masterFactor: Math.max(0.05, Math.min(0.95, num(rc("MasterFactor", "0.55"), 0.55))),
             masterCount: Math.max(1, num(rc("MasterCount", 1), 1)),
             masterOrientation: ORIENTATION_NAMES[num(rc("MasterOrientation", 0), 0)] || "left",
@@ -757,6 +760,7 @@ function createDriver(env) {
             // for as long as the zoom lasts).
             zoomEscape: bool(rc("ZoomEscape", false), false),
             layoutOsd: bool(rc("LayoutOsd", true), true),
+            stageKeepOrder: bool(rc("StageKeepOrder", true), true),
             // How long that message stays up; not in the settings page.
             osdDuration: Math.max(200, num(rc("OsdDuration", 1200), 1200)),
             slideDivider: bool(rc("SlideDivider", false), false),
@@ -844,9 +848,19 @@ function createDriver(env) {
         return mn && mx && mn.width > 0 && mn.height > 0 && mn.width === mx.width && mn.height === mx.height;
     }
 
+    // wl-clipboard opens a short-lived window to reach the clipboard, on every
+    // selection when a clipboard syncer (VirtualBox's shared clipboard) runs
+    // it. Tiled, each one took the stage.
+    var HELPER_CLASSES = ["wl-clipboard", "wl-copy", "wl-paste"];
+    function isHelperWindow(w) {
+        return HELPER_CLASSES.indexOf(String(w.resourceClass || "").toLowerCase()) >= 0 ||
+               HELPER_CLASSES.indexOf(String(w.caption || "")) >= 0;
+    }
+
     function shouldTile(st) {
         var w = st.w;
         if (st.floating || st.pinned) return false;
+        if (isHelperWindow(w)) return false;
         if (!w.resizeable || !w.moveable || fixedSize(w)) return false;
         if (st.ruleTile) return true;
         // Apps mark these in different ways: a Qt "dialog" often arrives as a
@@ -854,6 +868,17 @@ function createDriver(env) {
         if (cfg.tileDialogs && !w.modal && !w.skipTaskbar) return true;
         if (!w.normalWindow || w.transient || w.modal || w.skipTaskbar) return false;
         return true;
+    }
+
+    // Tiles a window that should be tiled but is not, and that the user did not
+    // float: it opened before KWin gave it a monitor or desktop. Returns whether
+    // it did.
+    function retileStray(st, why) {
+        if (!st || isTiled(st) || st.floating || st.pinned || st.special) return false;
+        var w = st.w;
+        if (w.minimized || w.fullScreen || !shouldTile(st) || !spaceOfWindow(st)) return false;
+        log("re-tiling stray window", w.caption, "(" + why + ")");
+        return tile(st);
     }
 
     function spaceOfWindow(st) {
@@ -898,7 +923,12 @@ function createDriver(env) {
 
     function tile(st, opts) {
         var space = spaceOfWindow(st);
-        if (!space) return false;
+        if (!space) {
+            var w0 = st.w;
+            log("cannot tile yet, no workspace for", w0.caption, "output:", w0.output ? w0.output.name : "-",
+                "desktops:", w0.desktops ? w0.desktops.length : "-", "onAll:", w0.onAllDesktops);
+            return false;
+        }
         var w = st.w;
         opts = opts || {};
         if (!opts.cursor) opts.cursor = ws.cursorPos;
@@ -912,6 +942,7 @@ function createDriver(env) {
 
     function untile(st) {
         if (!isTiled(st)) return;
+        log("untile", st.w.caption);
         engine.detach(st.id);
         setTiledDecoration(st, false);
         st.placed = null;
@@ -1092,6 +1123,7 @@ function createDriver(env) {
         var id = idOf(w);
         var st = tracked[id];
         if (!st) return;
+        log("untrack (window gone)", w.caption);
         if (drag && drag.st === st) drag = null;
         var heir = wasFocused(id) ? successor(st) : null;
         engine.remove(id);
@@ -1167,7 +1199,7 @@ function createDriver(env) {
         if (w.demandsAttentionChanged) listen(w.demandsAttentionChanged, function () { onDemandsAttention(st); }, st);
         listen(w.activitiesChanged, schedule, st);
         listen(w.fullScreenChanged, function () { st.placed = null; applyOpacity(st); schedule(); }, st);
-        listen(w.maximizedChanged, function () { st.placed = null; schedule(); }, st);
+        listen(w.maximizedChanged, function () { log("maximizedChanged", w.caption, w.maximizeMode, JSON.stringify(w.frameGeometry), w.output ? w.output.name : "-", "move:" + w.move, "space:" + engine.spaceOf(st.id)); st.placed = null; schedule(); }, st);
         // Plasma's quick tiling / tile editor would fight our layout: take
         // tiled windows back from KWin's tiles and re-apply our geometry.
         if (w.tileChanged) listen(w.tileChanged, function () { onKWinTile(st); }, st);
@@ -1227,6 +1259,14 @@ function createDriver(env) {
             schedule();
             return;
         }
+        // A window parked past the last monitor counts as on the nearest one. That
+        // is no move: taken as one, it would join that monitor's workspace and take
+        // its stage.
+        if (st.parkedFor && st.parkedFor === engine.spaceOf(st.id)) {
+            log("parked, ignoring output change", w.caption, w.output ? w.output.name : "-");
+            st.output = w.output ? w.output.name : null;
+            return;
+        }
         // A window dragged (or sent) to another monitor joins that monitor's
         // workspace — but one whose monitor was unplugged keeps its own, so
         // plugging the monitor back in puts everything where it was.
@@ -1236,7 +1276,7 @@ function createDriver(env) {
             if (here) st.desktop = here.id;
         }
         st.output = w.output ? w.output.name : null;
-        if (!isTiled(st)) { schedule(); return; }
+        if (!isTiled(st)) { retileStray(st, "got a monitor"); schedule(); return; }
         // Our own placement landing on another output is already reflected in
         // the engine; only react to moves made by someone else. (A window
         // kept on all desktops while it travelled can now settle on its own.)
@@ -1373,6 +1413,21 @@ function createDriver(env) {
                 st.placed = null;
                 return;
             }
+            // On a stage layout the window takes the stage and the one there goes to
+            // the strip, rather than the tiling drop's swap, which crossed monitors.
+            var dropScreen = ws.screenAt(pos) || w.output;
+            var dropSpace = dropScreen ? spaceFor(desktopFor(dropScreen), dropScreen) : null;
+            if (dropSpace && engine.layoutOf(dropSpace) === "stage") {
+                log("drop onto stage", w.caption, "->", dropSpace);
+                if (dropSpace !== engine.spaceOf(st.id)) {
+                    engine.moveToSpace(st.id, dropSpace, { cursor: pos });
+                    syncDesktop(st);
+                }
+                engine.focused(st.id);
+                st.placed = null;
+                relayout();
+                return;
+            }
             var target = tiledWindowAt(pos, st.id);
             log("drop target", target ? tracked[target].w.caption : "none");
             if (target) {
@@ -1452,8 +1507,33 @@ function createDriver(env) {
         return { x: right + 200, y: top };
     }
 
+    function fillsWorkArea(w) {
+        if (!w.output) return false;
+        var a = workArea(w.output, desktopFor(w.output)), g = w.frameGeometry;
+        return !!a && g.width >= a.width - 2 && g.height >= a.height - 2;
+    }
+
+    // A tiled window can end up flagged maximized without being resized (an app
+    // restoring its state, or one maximized while parked for the stage): it is
+    // then drawn with square corners and no longer placed. A real maximize
+    // changes its size, or its tile is the work area; one in a single direction
+    // is never stale. The size is what tells, not the position: KWin pulls a
+    // parked window it flags part way back on screen.
+    // r is where the window belongs: st.placed is cleared when the flag changes.
+    function staleMaximize(st, r) {
+        var w = st.w, g = w.frameGeometry;
+        if (w.maximizeMode !== 3 || w.fullScreen || !isTiled(st) || fillsWorkArea(w)) return false;
+        return Math.abs(g.width - r.width) <= 2 && Math.abs(g.height - r.height) <= 2;
+    }
+
     function apply(st, r, shown) {
         var w = st.w;
+        if (staleMaximize(st, r)) {
+            log("stale maximize, unflagging", w.caption, JSON.stringify(w.frameGeometry), w.output ? w.output.name : "-", JSON.stringify(w.output ? workArea(w.output, desktopFor(w.output)) : null));
+            w.setMaximize(false, false);
+            st.placed = null;
+            return;
+        }
         if (w.fullScreen || isMaximized(w) || w.move || w.resize) return;
         // Clients on hidden desktops don't commit resizes, so send the
         // geometry again once their space is shown.
@@ -1579,6 +1659,7 @@ function createDriver(env) {
                     apply(st, { x: fp.x, y: fp.y, width: fr.width, height: fr.height }, false);
                 }
                 st.fresh = false;
+                st.parkedFor = null;
                 apply(st, L.windows[id], vs.visible && kwinVisible(st.w));
             }
             // The windows coming onto the stage wait out of sight until their
@@ -1589,6 +1670,7 @@ function createDriver(env) {
                     var hst = tracked[hid];
                     if (!hst) return;
                     var hp = parkingSpot(), hg = hst.w.frameGeometry;
+                    hst.parkedFor = vs.space;
                     if (hg.x < hp.x) apply(hst, { x: hp.x, y: hp.y, width: hg.width, height: hg.height }, false);
                 });
             }
@@ -1608,6 +1690,8 @@ function createDriver(env) {
                     if (!st) return;
                     if (isHeld(held, id)) return;
                     st.fresh = false;
+                    if (held && held.leaving.indexOf(id) >= 0) log("parking leaving window", st.w.caption, "at", Date.now());
+                    st.parkedFor = vs.space;
                     var g = L.waiting[id] || stageRect || st.w.frameGeometry;
                     apply(st, { x: park.x, y: park.y, width: g.width, height: g.height }, false);
                 });
@@ -1932,23 +2016,32 @@ function createDriver(env) {
     // card per window, when each has a place there to fly from and to. A
     // dropped preview flies from where it was dropped, and the windows already
     // on the stage make room as any re-tile does. Meanwhile the windows coming
-    // and going stay where they were, the new ones parked (so their thumbnails
-    // keep drawing) and the old ones on the stage (so it is never empty), and
-    // take their places when the cards land.
+    // stay parked (so their thumbnails keep drawing) until the cards land; the
+    // ones going are parked as soon as their cards cover them (LEAVE_DELAY).
     var lastStage = {};             // space -> {ids, rects, slots: {id: rect}} as last drawn
     var stageHeld = {};             // space -> {target, incoming, outgoing, from, fromRects, played, until}
     var pendingDrop = null;         // {rects}: a preview just dropped on the stage
     var pendingLeave = null;        // {id, from}: a window just dragged off it
 
+    // Leaving windows are parked only once their cards are on screen: the
+    // overlay takes a frame or two to show, and parking sooner flashes an empty
+    // stage.
+    var LEAVE_DELAY = 60;
     function isHeld(held, id) {
-        return !!held && (held.incoming.indexOf(id) >= 0 || held.outgoing.indexOf(id) >= 0);
+        if (!held) return false;
+        if (held.incoming.indexOf(id) >= 0 || held.outgoing.indexOf(id) >= 0) return true;
+        return held.leaving.indexOf(id) >= 0 && (!held.played || Date.now() < held.leaveAt);
     }
 
     function stageSwitch(space, stageIds) {
-        // A new stage: the strip goes back to its top, where the windows
-        // that just left it wait.
+        // A new stage: the strip shows where the windows that just left it
+        // wait. That is its top, or with stageKeepOrder the chosen preview's
+        // slot, which can be anywhere: stagePreviews() scrolls to it.
         var shownBefore = lastStage[space];
-        if (shownBefore && shownBefore.ids.join() !== stageIds.join()) stageScroll[space] = 0;
+        if (shownBefore && shownBefore.ids.join() !== stageIds.join()) {
+            if (cfg.stageKeepOrder) stageReveal[space] = shownBefore.ids.filter(function (id) { return stageIds.indexOf(id) < 0; });
+            else stageScroll[space] = 0;
+        }
         var held = stageHeld[space];
         if (held) {
             if (held.target.join() === stageIds.join() && Date.now() < held.until) return;
@@ -1960,14 +2053,11 @@ function createDriver(env) {
         if (!before || !env.ui.playStageTransition) return;
         var incoming = stageIds.filter(function (id) { return before.ids.indexOf(id) < 0; });
         var outgoing = before.ids.filter(function (id) { return stageIds.indexOf(id) < 0; });
-        var leaving = [];
-        if (!incoming.length) {
-            // Only leaving (dragged to the strip, say): with nothing coming
-            // to cover them, they go at once and only their cards fly.
-            if (!outgoing.length) return;
-            leaving = outgoing;
-            outgoing = [];
-        }
+        // Leaving windows do not wait for the arriving card to land, or they would
+        // sit at full size behind their own shrinking card.
+        if (!incoming.length && !outgoing.length) return;
+        var leaving = outgoing;
+        outgoing = [];
         var left = pendingLeave;
         pendingLeave = null;
         var from = {};
@@ -1990,6 +2080,17 @@ function createDriver(env) {
                 delete stageHeld[space];             // in case it never says it is done
                 relayout();
             }
+        });
+    }
+
+    // The timer can fire a little early, so it releases the leaving windows
+    // itself rather than leave it to a clock comparison. On its own, so each
+    // monitor's timer keeps its own space.
+    function parkLeavingSoon(space, held) {
+        env.after(LEAVE_DELAY, function () {
+            if (stageHeld[space] === held) held.leaveAt = 0;
+            log("stage leave timer fired at", Date.now(), "held:", !!stageHeld[space]);
+            relayout();
         });
     }
 
@@ -2026,10 +2127,16 @@ function createDriver(env) {
                 continue;
             }
             held.played = true;
+            held.leaveAt = env.after ? Infinity : Date.now() + LEAVE_DELAY;
+            log("stage transition played", space, "leaving:", held.leaving.length, "at", Date.now());
+            if (held.leaving.length && env.after) parkLeavingSoon(space, held);
             var box = copyRect(cur.strip);
             cards.forEach(function (c) { box = unite(unite(box, c.from), c.to); });
+            // The strip's horizon, so the cards turn as its previews do.
+            var horizon = cur.strip.items.length ? cur.strip.items[0].horizon : undefined;
             env.ui.playStageTransition({
                 id: space, side: cfg.stageSide, x: box.x, y: box.y, width: box.width, height: box.height,
+                horizon: horizon,
                 cards: cards, landing: landingIds,
             });
         }
@@ -2118,8 +2225,8 @@ function createDriver(env) {
     }
 
     // The stage layout's strip: a live preview of each window waiting off
-    // stage, most recently used at the top, sized to the window's shape and
-    // as many as fit, centred down the strip.
+    // stage, in the engine's order (see stageKeepOrder), sized to the window's
+    // shape and as many as fit, centred down the strip.
     var STAGE_PAD = 18, STAGE_SPACING = 22;
 
     // The wheel over a preview (Qt's angle delta, 120 to a notch, upwards
@@ -2148,10 +2255,13 @@ function createDriver(env) {
             var screen = screens().filter(function (sc) { return contains(sc.geometry, mid); })[0];
             if (screen && fullscreenScreens[screen.name]) continue;
             var w = a.width - 2 * STAGE_PAD, all = [];
+            var reveal = stageReveal[space] || [], revealAt = -1;
+            delete stageReveal[space];
             var sets = strip.sets || strip.ids.map(function (id) { return [id]; });
             for (var i = 0; i < sets.length; i++) {
                 var members = sets[i].map(function (id) { return tracked[id]; }).filter(function (m) { return !!m; });
                 if (!members.length) continue;
+                if (revealAt < 0 && sets[i].some(function (id) { return reveal.indexOf(id) >= 0; })) revealAt = all.length;
                 var st = members[0], g = st.w.frameGeometry;
                 var h = Math.round(Math.max(w * 0.45, Math.min(w * 1.3, w * g.height / Math.max(1, g.width))));
                 // A set's windows are stacked, the most recently used in
@@ -2180,6 +2290,11 @@ function createDriver(env) {
                 var lastFirst = all.length - 1;
                 while (lastFirst > 0 && span(lastFirst - 1, all.length) <= room) lastFirst--;
                 first = Math.max(0, Math.min(stageScroll[space] || 0, lastFirst));
+                // No further than it takes to show the window that just left.
+                if (revealAt >= 0) {
+                    first = Math.min(first, revealAt);
+                    while (first < revealAt && span(first, revealAt + 1) > room) first++;
+                }
             }
             stageScroll[space] = first;
             var items = [], used = 0;
@@ -2192,7 +2307,10 @@ function createDriver(env) {
             }
             if (!items.length) continue;
             var top = first > 0 || items.length < all.length ? a.y + STAGE_PAD : a.y + Math.round((a.height - used) / 2);
-            items.forEach(function (it) { it.y += top; it.side = cfg.stageSide; it.space = space; });
+            // One horizon for the whole strip, its middle, so the previews lean
+            // together as in Stage Manager instead of fanning out.
+            var horizon = a.y + a.height / 2;
+            items.forEach(function (it) { it.y += top; it.side = cfg.stageSide; it.space = space; it.horizon = horizon; it.quality = cfg.previewQuality; });
             items[0].moreAbove = first > 0;
             items[items.length - 1].moreBelow = first + items.length < all.length;
             // Previews step aside for a menu or one of Plasma's popups (the
@@ -3635,6 +3753,7 @@ function createDriver(env) {
             // only followed the pointer there.
             if (keysOpen && w && !isOverlay(w) && !focusFollowsPointer()) closeKeys(false);
             var st = stOf(w);
+            if (st && !drag && retileStray(st, "focused")) schedule();
             if (st) {
                 if (st.id !== lastActiveId) {
                     prevActiveId = lastActiveId;

@@ -1,5 +1,51 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Gap beside the previews** (Layout tab): the space between the stage
+  layout's previews and the window on the stage, measured from the
+  previews' edge as they are drawn, turned. The default keeps the old
+  spacing.
+- **Preview sharpness** (Layout tab, 1x to 4x, 3x by default): the previews
+  are shrunk from the window in steps, so they no longer shimmer and smear.
+  1x draws them as before.
+
+### Changed
+
+- **The stage strip keeps its order**, as in Stage Manager: the window
+  leaving the stage takes the place of the preview chosen instead of going
+  to the top, and nothing else moves. Only the window a newly opened one
+  replaces goes to the top. A setting in the Layout tab brings back the
+  most recently used window at the top.
+- **The stage switch swings**: the window coming onto the stage passes
+  behind the one leaving, swings out past the stage and comes forward into
+  place, at a slower pace eased at both ends (550 ms at Plasma's default
+  animation speed), with no flash of empty stage as it starts or ends.
+- **The previews share one perspective**, receding towards the strip's
+  middle instead of each towards its own, so they lean together; the cards
+  flying during a switch turn the same way.
+- **Hovering a preview highlights it**, in full colour against the others'
+  slight dimming, instead of turning it flat and outlining it. It still
+  turns flat while dragged.
+
+### Fixed
+
+- **Stage windows keep their rounded corners**: a tiled window that ended up
+  flagged maximized while still in its tile (an app restoring its maximized
+  state, say) was drawn square and no longer placed.
+- **A window dropped on another monitor's stage takes that stage**, and the
+  one there goes to its strip, instead of the two swapping places across
+  monitors.
+- **Windows waiting in a stage strip stay on their monitor**: parked past
+  the last monitor, they could join the neighbouring monitor's workspace.
+- **Windows that opened before KWin gave them a monitor** are tiled once
+  they get one, or when focused, instead of floating above the stage.
+- **Clipboard helpers are never tiled**: wl-clipboard opens a window for a
+  moment on every selection when a clipboard syncer (VirtualBox's shared
+  clipboard, say) runs it, and each one took the stage.
+
 ## 1.2.1
 
 *HyprKwin animations unchanged: 1.2.0 is still current.*
