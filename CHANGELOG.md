@@ -13,14 +13,13 @@
 - **Preview sharpness** (Layout tab, 1x to 4x, 3x by default): the previews
   are shrunk from the window in steps, so they no longer shimmer and smear.
   1x draws them as before.
+- **The strip keeps its order** (Layout tab, off by default), as in Stage
+  Manager: the window leaving the stage takes the place of the preview
+  chosen instead of going to the top, and nothing else moves. Only the
+  window a newly opened one replaces goes to the top.
 
 ### Changed
 
-- **The stage strip keeps its order**, as in Stage Manager: the window
-  leaving the stage takes the place of the preview chosen instead of going
-  to the top, and nothing else moves. Only the window a newly opened one
-  replaces goes to the top. A setting in the Layout tab brings back the
-  most recently used window at the top.
 - **The stage switch swings**: the window coming onto the stage passes
   behind the one leaving, swings out past the stage and comes forward into
   place, at a slower pace eased at both ends (550 ms at Plasma's default

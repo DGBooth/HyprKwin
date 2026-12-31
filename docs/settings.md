@@ -143,10 +143,11 @@ Five layouts, each workspace with its own:
 - **Stage**, after macOS's Stage Manager: the focused window takes the
   stage, and the workspace's other windows wait beside it as live previews,
   tilted towards it. Click one (or cycle with the "next window in the
-  layout" keys) to bring it onto the stage; the one that was there takes its
-  place in the strip, and nothing else moves. Only a window replaced by a
-  newly opened one goes to the top. With "The strip keeps its order" off (on
-  the Layout tab), the most recently used is always at the top instead.
+  layout" keys) to bring it onto the stage; the one that was there goes to
+  the top of the strip, so the most recently used is always first. With "The
+  strip keeps its order" on (on the Layout tab, off by default), it takes the
+  chosen one's place instead and nothing else moves, as in Stage Manager;
+  only a window replaced by a newly opened one goes to the top.
   Right-click one to close that window. The previews have a strip of
   their own, on the left or right ("Stage previews" on the Layout tab, with
   its width), so the stage window never covers them. The windows waiting

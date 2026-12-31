@@ -3858,7 +3858,7 @@ def stage_layout_previews_the_other_windows(sb):
     """After macOS's Stage Manager: the focused window on the stage, beside a
     strip of previews of the rest, which has room of its own. The rest wait
     off screen; clicking a preview brings that window onto the stage, and the
-    one leaving it takes the preview's place."""
+    one leaving it goes to the top of the strip."""
     sb.spawn("A")
     eq(sb.geometry("A"), FULL, "one window: no strip, the whole area")
     sb.spawn("B")
@@ -3877,7 +3877,7 @@ def stage_layout_previews_the_other_windows(sb):
     eq(s["windows"][s["active"]]["caption"], "A", "clicking A's preview focuses it")
     eq(sb.geometry("A", s), (235, 10, 1675, 1060), "and brings it onto the stage")
     eq(sb.geometry("C", s)[0] > 1920, True, "C waits off screen now")
-    eq([c for c, _ in stage_previews(sb, s)], ["B", "C"], "in A's place in the strip")
+    eq([c for c, _ in stage_previews(sb, s)], ["C", "B"], "at the top of the strip")
     sb.invoke("cycleNext")
     s = sb.state()
     eq(s["windows"][s["active"]]["caption"], "B", "cycling brings the next one on")
@@ -3994,7 +3994,7 @@ def stage_switch_flies_the_windows_across(sb):
     sb.wait_for(lambda s: sb.geometry("A", s)[:2] == (235, 10), "A on the stage once the cards land", timeout=8)
     s = sb.state()
     eq(sb.geometry("C", s)[0] > 1920, True, "and C waits off screen")
-    eq([c for c, _ in stage_previews(sb, s)], ["B", "C"], "in A's place in the strip")
+    eq([c for c, _ in stage_previews(sb, s)], ["C", "B"], "at the top of the strip")
     end = time.time() + 6                       # KWin fades it out, slowly here
     while time.time() < end and overlays_at(sb, 960, 540):
         time.sleep(0.3)
@@ -4114,12 +4114,12 @@ def stage_sets_come_apart(sb):
     sb.wait_for(lambda s: "B" not in [v["caption"] for v in s["windows"].values()], "B closed")
     eq(sorted(m for m, in stage_sets(sb)), ["C"], "C still waits")
 
-@test(config={"DefaultLayout": 4})
+@test(config={"DefaultLayout": 4, "StageKeepOrder": "true"})
 def stage_strip_scrolls_when_full(sb):
     """More windows waiting than the strip has room for: the wheel over a
-    preview scrolls it by whole previews. Choosing one leaves it there, the
-    window that left in its place; a new window takes it back to the top,
-    where the one it replaced waits."""
+    preview scrolls it by whole previews. With its order kept, choosing one leaves
+    it there, the window that left in its place; a new window takes it back
+    to the top, where the one it replaced waits."""
     for i in range(10):
         sb.spawn("W%d" % i)
     s = sb.state()
@@ -4155,7 +4155,7 @@ def stage_strip_scrolls_when_full(sb):
        "a new window: back at the top, where the one it replaced waits")
 
 
-@test(config={"DefaultLayout": 4})
+@test(config={"DefaultLayout": 4, "StageKeepOrder": "true"})
 def stage_strip_scrolls_to_the_window_that_left(sb):
     """A window out of view in the strip, focused without its preview (from
     the task manager, say): the strip scrolls down to its place, where the
@@ -4172,10 +4172,10 @@ def stage_strip_scrolls_to_the_window_that_left(sb):
     eq((s["stagePreviews"][0]["first"], stage_previews(sb, s)[-1][0]), (2, "W9"), "W9 in view, in W0's place")
 
 
-@test(config={"DefaultLayout": 4, "StageKeepOrder": "false"})
-def stage_strip_can_put_the_last_used_first(sb):
-    """With "The strip keeps its order" off, the window that left tops the
-    strip, which goes back there."""
+@test(config={"DefaultLayout": 4})
+def stage_strip_puts_the_last_used_first(sb):
+    """By default the window that left tops the strip, which goes back
+    there."""
     for i in range(10):
         sb.spawn("W%d" % i)
     x, y, w, h = stage_previews(sb)[0][1]
@@ -4191,7 +4191,7 @@ def stage_strip_can_put_the_last_used_first(sb):
     eq((s["stagePreviews"][0]["first"], stage_previews(sb, s)[0][0]), (0, "W9"), "W9 on top, and in view")
 
 
-@test(config={"DefaultLayout": 4})
+@test(config={"DefaultLayout": 4, "StageKeepOrder": "true"})
 def stage_switch_is_animated_from_a_scrolled_strip(sb):
     """The card of the window leaving needs a place in view to land."""
     (sb.base / "config" / "kdeglobals").write_text("[KDE]\nAnimationDurationFactor=8\n")
@@ -4212,7 +4212,7 @@ def stage_switch_is_animated_from_a_scrolled_strip(sb):
     eq(any(r[2] > 1000 for r in overlays_at(sb, 960, 540)), True, "the transition is over the stage")
 
 
-@test(outputs=2, config={"DefaultLayout": 4})
+@test(outputs=2, config={"DefaultLayout": 4, "StageKeepOrder": "true"})
 def stage_strips_scroll_on_their_own_monitor(sb):
     """A stage on each monitor: choosing far down one strip keeps it there,
     and leaves the other alone."""
